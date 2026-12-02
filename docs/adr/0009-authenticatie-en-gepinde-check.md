@@ -43,5 +43,8 @@ aanmaken is zonder App niet te beperken, dus een geclaimd versienummer wordt als
 - Geen long-lived token in de Qlik-repo's op GitHub; op GitLab één token per project met rol Developer.
 - Tokenrotatie op GitLab is handmatig; de onboarding waarschuwt alleen.
 - De beveiligingsgrens is de menselijke review plus server-side protection, niet de check alleen.
-- Nog niet gemeten: de rol Developer voor het aanmaken van `hotfix/*`-branches en voor de Releases API, en
-  de GitLab-route volledig met het project access token.
+- Gemeten met een echt project access token (rol Developer) in een sandbox: een push van het bot-token naar de
+  beschermde `dev` en naar `hotfix/*` start een pipeline op de stempelcommit, de release-MR blijft daardoor
+  mergeable (met alleen de job-token werd hij `ci_must_pass`), en de hold zet en verwijdert de `Draft`-prefix.
+- Nog niet gemeten: de rol Developer van een echte gebruiker voor het aanmaken van `hotfix/*`-branches en voor
+  de Releases API (de sandbox heeft één gebruiker).
