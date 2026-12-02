@@ -227,11 +227,19 @@ def test_conflict_buiten_gegenereerde_bestanden_geeft_een_sync_fout_en_herstart_
 
     dev_before = w.rev("dev")
     shared = {}
+    conflict_platform = LocalPlatform("", shared)
     with pytest.raises(rel.ReleaseError) as err:
-        w.run_ci(h, platform=LocalPlatform("", shared))
+        w.run_ci(h, platform=conflict_platform)
     assert err.value.step == "sync" and MAIN_QVS in str(err.value)
     assert w.tag_target("v0.0.2") == h and sorted(shared) == ["v0.0.2"]               # release wel af
     assert w.rev("dev") == dev_before                                                  # merge is afgebroken, niets half gepusht
+    assert "Sync-PR/MR 1" in str(err.value)
+
+    # er staat een sync-PR/MR klaar: branch op de tip van main, PR naar dev met de conflicterende bestanden
+    sync_prs = [p for p in conflict_platform.prs if p.head == "sync/v0.0.2"]
+    assert len(sync_prs) == 1 and sync_prs[0].base == "dev"
+    assert MAIN_QVS in sync_prs[0].body
+    assert w.rev("sync/v0.0.2") == w.rev("main")
 
     # een mens lost het conflict op (Main.qvs) en pusht dev; daarna kan dezelfde release herstarten
     d.switch("dev")
@@ -249,6 +257,42 @@ def test_conflict_buiten_gegenereerde_bestanden_geeft_een_sync_fout_en_herstart_
     assert steps == list(rel.STEPS) and sorted(platform.releases) == ["v0.0.2"]       # geen tweede release
     dev = w.show("dev", "CHANGELOG.md")
     assert dev.index("[v0.0.3]") < dev.index("[v0.0.2]") and dev.count("pending") == 1
+
+
+def test_een_herstart_laat_een_bestaande_sync_branch_met_commits_van_een_mens_ongemoeid(world):
+    w = world
+    _release_v010_en_pending_dev_werk(w)
+    d = w.dev
+    d.switch("dev")
+    d.branch("feature/two")
+    d.write(MAIN_QVS, "///$tab Main\nLOAD 2 AS a AUTOGENERATE 1;\n")
+    d.git("add", "-A")
+    d.git("commit", "-q", "-m", "gitoqlok two")
+    d.switch("dev")
+    d.merge("feature/two", "feat: two", "## Changelog\n- feat: pending")
+    stamp.commit_stamp(stamp.compute(stamp.dev_profile(CFG), CFG, d.path), d.path)
+    d.git("push", "-q", "origin", "dev")
+    h = _hotfix_naar_main(w, main_qvs="///$tab Main\nLOAD 3 AS a AUTOGENERATE 1;\n")
+
+    shared, prs = {}, []
+    with pytest.raises(rel.ReleaseError):
+        w.run_ci(h, platform=LocalPlatform("", shared, prs))
+    assert len(prs) == 1
+
+    # een mens zet een commit op de sync-branch; een herstart mag die niet terugdraaien en maakt geen tweede PR
+    d.git("fetch", "-q", "origin")
+    d.git("switch", "-q", "-C", "sync/v0.0.2", "origin/sync/v0.0.2")
+    d.write("notitie.txt", "mens\n")
+    d.git("add", "-A")
+    d.git("commit", "-q", "-m", "handmatige oplossing")
+    d.git("push", "-q", "origin", "sync/v0.0.2")
+    human_head = w.rev("sync/v0.0.2")
+    d.switch("dev")
+
+    with pytest.raises(rel.ReleaseError):
+        w.run_ci(h, platform=LocalPlatform("", shared, prs))
+    assert w.rev("sync/v0.0.2") == human_head
+    assert len(prs) == 1
 
 
 # ── push-race bij de sync ───────────────────────────────────────────────────

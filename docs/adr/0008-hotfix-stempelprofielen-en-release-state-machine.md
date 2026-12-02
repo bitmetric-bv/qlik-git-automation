@@ -42,6 +42,9 @@ stil "geen release nodig"; een directe commit met inhoud of een squash faalt op 
 
 ## Gevolgen
 
-- Een sync-conflict buiten gegenereerde bestanden maakt de job rood zodra tag en release al staan; er is nog
-  geen automatische sync-PR/MR. Een beheerder lost het lokaal op en start de job opnieuw.
+- Een sync-conflict buiten gegenereerde bestanden maakt de job rood zodra tag en release al staan. De CI zet dan
+  een sync-PR/MR `sync/<tag> → dev` klaar: de branch begint op de tip van `main`, de beschrijving noemt de
+  conflicterende bestanden en de oplossing. Een mens lost het conflict op en merget; de stempel op `dev` draait
+  daarna vanzelf. Een bestaande sync-branch blijft bij een herstart onaangeroerd (er kunnen commits van een mens
+  op staan). Een PR/MR die op een andere manier is opgelost, wordt niet automatisch gesloten.
 - De stempel op `dev` is een aparte stap die na elke release draait, ook als de sync niet nodig was.

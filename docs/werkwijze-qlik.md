@@ -117,7 +117,7 @@ met "merge main in de hotfixbranch". Een hotfix op een oudere release wordt niet
 |---|---|
 | release-guard: I2, een merge zonder twee ouders | er is gesquasht of rechtstreeks gepusht; er komt geen tag. Herstel via een revert-hotfix, met een beheerder |
 | release-guard: tag bestaat al op een andere commit | iemand claimde het versienummer; een beheerder verwijdert de tag, daarna de job opnieuw starten |
-| sync-conflict buiten gegenereerde bestanden | de release is al klaar (tag en release staan), alleen de sync naar `dev` faalde. De CI maakt hiervoor nog geen sync-PR/MR: merge `main` lokaal in `dev`, los het conflict op en push; start de job daarna opnieuw (die slaat tag en release over en doet de sync en de stempel) |
+| sync-conflict buiten gegenereerde bestanden | de release is al klaar (tag en release staan), alleen de sync naar `dev` faalde. De CI zet een PR/MR `sync/<tag> → dev` klaar met de conflicterende bestanden in de beschrijving. Los het conflict op (in de UI of door `dev` in die branch te mergen; voor `CHANGELOG.md` en het Changelog-tabblad kies je de inhoud uit `main`) en merge met een merge-commit. De stempel op `dev` draait daarna vanzelf. Is het al op een andere manier opgelost, sluit de PR/MR dan |
 | stempel rood: hotfix bevat `feat` of breaking | haal die regel weg; een hotfix is alleen een fix |
 | `QLIK_BOT_TOKEN` ontbreekt (GitLab) | de onboarding kon het token niet aanmaken; vraag een beheerder een servicegebruiker te koppelen |
 

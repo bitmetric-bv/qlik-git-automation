@@ -53,6 +53,7 @@ class Platform(Protocol):
     def release_exists(self, tag: str) -> bool: ...
     def create_release(self, tag: str, name: str, body: str, sha: str) -> str: ...
     def list_open_prs(self, base: str) -> list: ...
+    def upsert_pr(self, head: str, base: str, title: str, body: str): ...
     def set_hold(self, pr, hold: bool) -> bool: ...
 
 
@@ -86,7 +87,7 @@ def sync_main_into_dev(config: dict, cwd: str, platform: Platform) -> SyncOutcom
 
     Een conflict uitsluitend in gegenereerde bestanden (``CHANGELOG.md`` en de tabbladbestanden) wordt
     opgelost door de kant van ``main`` te nemen; ``stamp_dev`` rekent het pending-blok daarna opnieuw uit.
-    Elk ander conflict breekt af en wordt gemeld (de release-job faalt dan; een sync-PR/MR bestaat nog niet).
+    Elk ander conflict breekt af en wordt gemeld; ``open_sync_pr`` zet dan een sync-PR/MR klaar voor een mens.
     """
     main, dev = config["main_branch"], config["dev_branch"]
     for _ in range(MAX_ATTEMPTS):
@@ -114,6 +115,38 @@ def sync_main_into_dev(config: dict, cwd: str, platform: Platform) -> SyncOutcom
         if platform.push(f"HEAD:{dev}"):
             return SyncOutcome(status)           # geweigerd (race met een andere push): opnieuw vanaf het begin
     raise ReleaseError("sync", f"push naar {dev} {MAX_ATTEMPTS} keer geweigerd")
+
+
+SYNC_BRANCH = "sync/{tag}"
+
+
+def open_sync_pr(config: dict, cwd: str, platform: Platform, tag: str, conflicts: list[str]) -> str:
+    """Zet een sync-PR/MR ``sync/<tag> -> dev`` klaar voor een mens (ADR-0008); geeft het nummer terug.
+
+    De branch begint op de tip van ``main`` (die zit dus al volledig in de PR); het conflict met ``dev`` lost
+    een mens op in de UI van het platform. Bestaat de branch al, dan blijft hij onaangeroerd: een mens kan er
+    al commits op hebben gezet, en een herstart mag die nooit terugdraaien.
+    """
+    main, dev = config["main_branch"], config["dev_branch"]
+    branch = SYNC_BRANCH.format(tag=tag)
+    if _git(cwd, "ls-remote", "--exit-code", "--heads", "origin", branch, check=False).returncode != 0:
+        if not platform.push(f"origin/{main}:refs/heads/{branch}"):
+            raise ReleaseError("sync", f"aanmaken van de branch {branch} geweigerd")
+    files = ", ".join(f"`{c}`" for c in conflicts)
+    body = "\n".join([
+        f"De release {tag} is klaar (tag en release staan), maar `{main}` is niet zonder conflict in `{dev}` te voegen.",
+        f"Conflict in: {files}.",
+        "",
+        f"1. Los de conflicten op in de UI van het platform of lokaal door `{dev}` in `{branch}` te mergen.",
+        f"   `CHANGELOG.md` en het Changelog-tabblad: kies de inhoud uit `{main}`; de stempel op `{dev}` rekent het",
+        "   pending-blok daarna opnieuw uit.",
+        f"2. Merge deze PR/MR in `{dev}` met een merge-commit. De stempel op `{dev}` draait daarna vanzelf.",
+        f"3. Is het al op een andere manier opgelost (`{main}` zit in `{dev}`), sluit deze PR/MR dan.",
+        "",
+        "De release-job is rood tot dit klaar is; opnieuw starten kan, hij slaat de al afgeronde stappen over.",
+    ])
+    pr = platform.upsert_pr(branch, dev, f"Sync {main} → {dev} na {tag}: los de conflicten op", body)
+    return pr.number if pr else ""
 
 
 # ── stempel van dev ─────────────────────────────────────────────────────────
@@ -209,7 +242,10 @@ def run(config: dict, cwd: str, merge_sha: str, platform: Platform, fail_after: 
     # sync en stempel zijn twee onafhankelijke acties
     outcome = sync_main_into_dev(config, cwd, platform)
     if outcome.status == "conflict":
-        raise ReleaseError("sync", "conflict bij main -> dev in: " + ", ".join(outcome.conflicts))
+        number = open_sync_pr(config, cwd, platform, version, outcome.conflicts)
+        raise ReleaseError(
+            "sync", f"conflict bij {main} -> {dev} in: " + ", ".join(outcome.conflicts)
+            + (f". Sync-PR/MR {number} (sync/{version} -> {dev}) staat klaar om op te lossen" if number else ""))
     finished("sync")
 
     stamp_dev(config, cwd, platform)
