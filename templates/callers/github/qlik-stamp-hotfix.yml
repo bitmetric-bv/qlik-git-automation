@@ -1,0 +1,27 @@
+name: Qlik Stamp Hotfix
+
+# Beheerd door qlik-git-automation: niet handmatig wijzigen (de onboarding werkt dit bestand bij).
+# Stempelt een hotfixbranch vanuit de beschrijving van de open PR naar de hoofdbranch. Triggert op
+# een push naar hotfix/** en op een wijziging van de PR-beschrijving (opened/edited/reopened),
+# bewust NIET op synchronize.
+on:
+  push:
+    branches:
+      - 'hotfix/**'
+  pull_request:
+    types: [opened, edited, reopened]
+    branches:
+      - __MAIN_BRANCH__
+
+permissions:
+  contents: write
+  pull-requests: write
+  statuses: write
+
+jobs:
+  stamp:
+    if: github.event_name == 'push' || startsWith(github.head_ref, 'hotfix/')
+    uses: __AUTO_ORG__/qlik-git-automation/.github/workflows/stamp-hotfix.yml@__AUTO_REF__
+    with:
+      automation_repo: __AUTO_ORG__/qlik-git-automation
+      automation_ref: __AUTO_REF__

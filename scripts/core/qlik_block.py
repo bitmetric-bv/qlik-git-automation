@@ -2,17 +2,14 @@
 
 Het blok is een geldig Qlik ``/* ... */`` commentaar zodat een latere Gitoqlok
 pull het weer in de app laadt zonder het script te breken (round-trip). De
-structuur wordt hier deterministisch gebouwd; optionele AI-polish mag alleen de
-tekst herformuleren en wordt daarna opnieuw gevalideerd (zie gemini.py).
+structuur wordt hier deterministisch gebouwd (geen externe AI in CI, plan v4).
 
-Herbruikt find_qlik_changelog_script en update_qlik_changelog uit het
-oorspronkelijke pr_automation.py.
+Het tabblad is een pure render van ``CHANGELOG.md`` (``render_block``); het bestand zelf wordt
+gevonden door ``stamp.find_tab_files``.
 """
 
 from __future__ import annotations
 
-import glob
-import os
 import re
 
 # Kolombreedtes voor nette uitlijning in het blok. Naam ruim genomen zodat de
@@ -25,41 +22,6 @@ _SEP = "-" * _SEP_WIDTH
 
 # Herkent een volledig Log & Version blok (voor vervangen / valideren).
 BLOCK_RE = re.compile(r"/\*-{5,}.*?Log\s*&\s*Version.*?-{5,}\*/", re.DOTALL | re.IGNORECASE)
-
-
-# ──────────────────────────────────────────────
-# Bestand vinden
-# ──────────────────────────────────────────────
-
-def read_file(path: str) -> str:
-    if os.path.exists(path):
-        with open(path, "r", encoding="utf-8") as f:
-            return f.read()
-    return ""
-
-
-def find_qlik_changelog_script(config: dict) -> str | None:
-    """Vind het Qlik-scriptbestand met de Changelog-sectie.
-
-    Volgorde: expliciet pad uit config > glob-patronen uit config > elk .qvs
-    met een ``///$tab ...<marker>`` header.
-    """
-    ls = config.get("load_script", {})
-    explicit = ls.get("path")
-    if explicit and os.path.exists(explicit):
-        return explicit
-
-    for pattern in ls.get("glob", []):
-        matches = glob.glob(pattern, recursive=True)
-        if matches:
-            return matches[0]
-
-    marker = re.escape(ls.get("tab_marker", "Changelog"))
-    tab_re = re.compile(rf"///\s*\$tab\s+.*{marker}", re.IGNORECASE)
-    for path in glob.glob("**/*.qvs", recursive=True):
-        if tab_re.search(read_file(path)):
-            return path
-    return None
 
 
 # ──────────────────────────────────────────────
@@ -107,6 +69,34 @@ def parse_existing_rows(block: str) -> list[str]:
     return [r for r in rows if r.strip()]
 
 
+def _assemble_block(rows: list[str]) -> str:
+    lines = [
+        f"/*{_SEP}",
+        "Log & Version",
+        "",
+        f"{'Versienummer':<{_COL_VERSION}}{'Datum':<{_COL_DATE}}{'Naam':<{_COL_NAME}}Mutatie",
+        _SEP,
+        *rows,
+        f"{_SEP}*/",
+    ]
+    return "\n".join(lines)
+
+
+def render_block(entries) -> str:
+    """Bouw het volledige blok uit de entries van ``CHANGELOG.md`` (nieuwste eerst).
+
+    Plan v4: het tabblad is een pure render van ``CHANGELOG.md`` en dus herstelbaar als een
+    Gitoqlok-commit vanuit een verouderde app het tabblad terugdraait. Alleen gebruikersgerichte
+    regels (geen "Technisch").
+    """
+    rows: list[str] = []
+    for e in entries:
+        ver = "v" + e.version.lstrip("v")
+        mutations = [line.replace("*/", "* /") for line in e.user_lines] or ["-"]
+        rows += _format_row(ver, e.date, ", ".join(e.authors) or "-", mutations)
+    return _assemble_block(rows)
+
+
 def build_qlik_block(
     version: str,
     date: str,
@@ -129,17 +119,7 @@ def build_qlik_block(
     # Vermijd dubbele entry bij herhaalde run op dezelfde versie.
     old_rows = [r for r in old_rows if not r.startswith(f"{ver} ") and r.strip() != ver]
 
-    lines = [
-        f"/*{_SEP}",
-        "Log & Version",
-        "",
-        f"{'Versienummer':<{_COL_VERSION}}{'Datum':<{_COL_DATE}}{'Naam':<{_COL_NAME}}Mutatie",
-        _SEP,
-        *new_rows,
-        *old_rows,
-        f"{_SEP}*/",
-    ]
-    return "\n".join(lines)
+    return _assemble_block([*new_rows, *old_rows])
 
 
 # ──────────────────────────────────────────────

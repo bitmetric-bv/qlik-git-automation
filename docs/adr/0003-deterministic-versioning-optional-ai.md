@@ -1,6 +1,6 @@
 # ADR-0003: Deterministische versIe + optionele AI
 
-- Status: geaccepteerd
+- Status: besluit 1 (versienummer) geldt nog, zie ADR-0006; besluit 2 en 3 zijn vervangen door ADR-0005 en ADR-0004
 - Datum: 2026-07-17
 
 ## Context

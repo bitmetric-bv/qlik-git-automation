@@ -1,0 +1,41 @@
+name: Qlik QA gepubliceerd
+
+# Beheerd door qlik-git-automation: niet handmatig wijzigen (de onboarding werkt dit bestand bij).
+# Registreer dat een release op QA is gepubliceerd. Start handmatig (Actions -> Run workflow) met de
+# tag; de registratie volgt altijd de commit van die tag, nooit de ref waarop je de workflow start.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release-tag, bijvoorbeeld v1.3.0"
+        required: true
+        type: string
+      result:
+        description: "Resultaat van de publicatie"
+        required: true
+        type: choice
+        options: [success, failure]
+        default: success
+      rollback:
+        description: "Dit is een terugrol naar een oudere release"
+        type: boolean
+        default: false
+      allow_older:
+        description: "Sta een oudere release dan de nieuwste toe (terugrollen)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  deployments: write
+
+jobs:
+  register:
+    uses: __AUTO_ORG__/qlik-git-automation/.github/workflows/qa.yml@__AUTO_REF__
+    with:
+      tag: ${{ inputs.tag }}
+      result: ${{ inputs.result }}
+      rollback: ${{ inputs.rollback }}
+      allow_older: ${{ inputs.allow_older }}
+      automation_repo: __AUTO_ORG__/qlik-git-automation
+      automation_ref: __AUTO_REF__

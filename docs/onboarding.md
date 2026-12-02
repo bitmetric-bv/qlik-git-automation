@@ -1,101 +1,115 @@
-# Onboarding — nieuwe Qlik-repo met minimaal handwerk
+# Onboarding: een Qlik-repo aansluiten zonder handwerk
 
-Doel: een nieuwe Gitoqlok-repo werkt **zonder bestanden te kopiëren en zonder
-per-repo secrets**. Je zet twee dingen één keer op org/group-niveau in; daarna
-is aanmaken van een repo genoeg.
+Doel: een nieuwe Gitoqlok-repo werkt zonder bestanden te kopiëren en zonder per-repo secrets. Je richt
+één keer per organisatie (GitHub) of groep (GitLab) de scan in. Daarna is een repo aanmaken met
+`%gitoqlok_repo%` in de beschrijving genoeg.
 
-## Waar staat de automation-repo? (topologie)
+## Wat de onboarding doet
 
-De plek van `qlik-git-automation` (**AUTOMATION_ORG**) staat los van de org(s) met
-de Qlik-repo's (**TARGET_ORGS**). Kies je model:
+`scripts/onboard.py` loopt alle repo's met de marker `%gitoqlok_repo%` af en brengt ze in lijn met het
+proces. Elke stap controleert eerst of het doel al bereikt is, dus herhalen is veilig.
 
-| Model | Wanneer | AUTOMATION_ORG | TARGET_ORGS | Zichtbaarheid automation-repo |
-|-------|---------|----------------|-------------|-------------------------------|
-| **A — centraal** | eigen org(s) binnen één GitHub **Enterprise** | `bitmetric-bv` | `orgA,orgB,…` | **public** óf private mét Enterprise-sharing aan |
-| **B — per org** | losstaande (klant-)orgs | die org zelf | die org zelf | private mag; alles blijft binnen de org |
+| Onderdeel | Wat er gebeurt |
+|---|---|
+| Beheerde bestanden | callers (GitHub: vier workflows, GitLab: `.gitlab-ci.yml` met een include), PR/MR-template, `.claude/qlik-conventions.md`, `.claude/settings.json` (alleen de beheerde sleutels), `.qlik-process.json` (manifest met een hash per bestand) |
+| Eenmalig, nooit overschreven | `qlik-release.yml`, de stub `CLAUDE.md` |
+| `dev`-branch | aangemaakt vanaf `main` als hij ontbreekt; staat `main` niet in `dev`, dan komt er een afwijking in plaats van een gok |
+| Baseline-tag | `v0.0.0` op de tip van `main` als er nog geen `v*`-tag is |
+| Merge-instellingen | alleen merge-commits met PR/MR-titel en -beschrijving; squash en rebase uit |
+| Bescherming | zie [branch-protection.md](branch-protection.md) |
+| GitLab-token | project access token (rol Developer) als beschermde, gemaskeerde variabele `QLIK_BOT_TOKEN` |
+| Drift | één issue per repo met de afwijkingen; het issue wordt bijgewerkt of gesloten |
 
-> **Waarom de zichtbaarheid ertoe doet:** een *private* reusable workflow in org A
-> kan niet cross-org worden aangeroepen vanuit org B, tenzij beide in dezelfde
-> Enterprise zitten met workflow-sharing aan. Voor model A moet de automation-repo
-> dus **public** zijn óf de Enterprise-sharing aanstaan. Model B omzeilt dit door
-> een kopie per org (zie [sync](#model-b--kopie-per-org-bijwerken)).
+Updates van het proces gaan naar `dev` met een commit `chore(qlik-process):`, niet naar het beschermde
+`main`. Alleen de eerste keer (bij een repo zonder de beheerde bestanden) schrijft de onboarding naar de
+standaardbranch.
 
-Je stelt AUTOMATION_ORG / TARGET_ORGS in als **repo-variabelen** op de
-automation-repo (`Settings → Secrets and variables → Actions → Variables`), of als
-input bij een handmatige scan-run. Zonder instelling gelden ze als de eigen org
-(= model B).
+**Lokaal gewijzigd beheerd bestand.** Een bestand waarvan de hash afwijkt van het manifest wordt niet
+overschreven, maar gemeld. Herstel door het bestand te verwijderen (dan komt het terug) of met
+`python scripts/onboard.py --platform <p> --repo <r> --force <pad>`.
 
-## Eenmalig (per organisatie / group)
+## Waar staat de automation-repo?
 
-### 1. Secrets op org/group-niveau
-Zo hoef je nooit per repo een key in te stellen.
+| Model | Wanneer | `AUTOMATION_ORG` | `TARGET_ORGS` | Zichtbaarheid |
+|---|---|---|---|---|
+| **A, centraal** | eigen orgs binnen één GitHub Enterprise | `bitmetric-bv` | `orgA,orgB,…` | public, of private met Enterprise-sharing aan |
+| **B, per org** | losstaande (klant-)orgs | die org zelf | die org zelf | private mag |
 
-**GitHub** — op de **automation-repo** → **Settings → Secrets and variables → Actions**:
-| Secret | Waarde |
-|--------|--------|
-| `AUTOMATION_PAT` | PAT met toegang tot **elke TARGET_ORG** (contents + workflows + administration). Model A: één token dat alle doel-orgs kan bereiken (binnen de Enterprise). Model B: het org-eigen token. |
-| `GEMINI_API_KEY` | optioneel, voor AI-polish |
+Een private reusable workflow in org A kan niet cross-org worden aangeroepen vanuit org B, tenzij beide in
+dezelfde Enterprise zitten met workflow-sharing aan. Model B omzeilt dit met een kopie van de
+automation-repo per org (fork met "Sync fork", of een workflow die bij een release naar de kopieën pusht).
+De callers in de Qlik-repo's verwijzen naar de kopie in hún org, dus een update bereikt ze zodra de kopie
+is bijgewerkt.
 
-En als **Variables** (zelfde scherm, tab *Variables*), alleen voor model A nodig:
-| Variable | Waarde |
-|----------|--------|
-| `AUTOMATION_ORG` | `bitmetric-bv` (waar de automation-repo staat) |
-| `TARGET_ORGS` | `orgA,orgB` (komma-gescheiden org(s) om te scannen) |
+De callers verwijzen naar `AUTOMATION_REF` (standaard `main`). Een beschermde `v1`-branch voor meebewegende
+major-versies is nog niet ingericht; tot die er is gaan wijzigingen op `main` direct naar alle repo's.
 
-**GitLab** — Group → **Settings → CI/CD → Variables**:
-| Variable | Waarde |
-|----------|--------|
-| `GITLAB_API_TOKEN` | group-PAT met `api` + `write_repository` |
-| `GEMINI_API_KEY` | optioneel |
+## Eenmalig op GitHub
 
-### 2. De geplande scan aanzetten
-De scan seedt automatisch elke repo/project met de marker (zie onder).
+Op de **automation-repo**, onder *Settings → Secrets and variables → Actions*:
 
-**GitHub** — al geregeld: [scheduled-init.yml](../.github/workflows/scheduled-init.yml)
-draait elk uur in de automation-repo. Handmatig starten kan via **Actions → Scheduled
-Repo Onboarding → Run workflow**. Vereist alleen `AUTOMATION_PAT`.
+| Soort | Naam | Waarde |
+|---|---|---|
+| Secret | `AUTOMATION_PAT` | token dat in elke doelorg repo-instellingen, branch protection, rulesets, bestanden en issues mag schrijven (de onboarding is de enige die dit gebruikt; de Qlik-repo's zelf gebruiken `GITHUB_TOKEN`) |
+| Variable | `TARGET_ORGS` | komma-gescheiden orgs om te scannen (leeg = eigen org) |
+| Variable | `AUTOMATION_ORG` | alleen model A: waar de automation-repo staat |
+| Variable | `AUTOMATION_REF` | optioneel; standaard `main` |
 
-**GitLab** — maak in de automation-project een schedule aan:
-**Settings → CI/CD → Pipeline schedules → New schedule**, bijv. elk uur, met
-variabele `GROUP_ID` (group-pad of -id). De job [`qlik_onboard_scan`](../.gitlab-ci.yml)
-draait dan `scripts/gitlab_init.py`.
+Per **doelorg** (*Settings → Actions → General → Workflow permissions*): zet
+**"Allow GitHub Actions to create and approve pull requests"** aan. Zonder dat kan de stempel de
+release-PR niet aanmaken (HTTP 403, de foutmelding noemt deze instelling). GitHub heeft één vinkje voor
+aanmaken én goedkeuren: een goedkeuring door `github-actions[bot]` telt dus mee voor een verplichte
+review. De menselijke goedkeuring is daarom een procesafspraak, geen beveiligingsgrens (zie
+[branch-protection.md](branch-protection.md)).
 
-## Per nieuwe repo — dit is alles
+De scan draait dagelijks en bij een wijziging van `templates/**` of de onboarding-scripts
+([`scheduled-init.yml`](../.github/workflows/scheduled-init.yml)). Handmatig starten: *Actions → Scheduled
+Repo Onboarding → Run workflow*, eventueel met `check` aan (niets schrijven). Eén repo direct onboarden
+kan met een `repository_dispatch` naar [`init-new-repo.yml`](../.github/workflows/init-new-repo.yml).
 
-1. Maak de repo/project aan.
-2. Zet **`%gitoqlok_repo%`** in de **beschrijving** van de repo.
-3. Klaar. Binnen een uur (of direct na een handmatige scan-run) seedt de
-   automatisering: caller-workflow(s)/`.gitlab-ci.yml`, `qlik-release.yml`,
-   de `dev`-branch en branch/tag-protection.
+## Eenmalig op GitLab
 
-> De scan is **idempotent**: al geseede repo's worden overgeslagen (herkend aan
-> de aanwezige release-workflow / `.gitlab-ci.yml`). Handmatig hersturen kan geen
-> kwaad.
+Maak in het **automation-project** een pipeline-schedule (*Build → Pipeline schedules*), dagelijks, met de
+variabele `GROUP_ID` (groepspad of -id). Zet in dat project (niet in de groep):
 
-## Wil je het direct (0 vertraging) i.p.v. per uur?
+| Variabele | Waarde |
+|---|---|
+| `GITLAB_API_TOKEN` | onboarding-token (rol Maintainer, scope `api`), beschermd en alleen beschikbaar voor schedule-pipelines op `main` |
 
-- **GitHub:** draai de scan handmatig (**Run workflow**), of laat een
-  organization-webhook op "Repository → created" een `repository_dispatch`
-  `[repo-created]` naar de automation-repo sturen — dan seedt
-  [init-new-repo.yml](../.github/workflows/init-new-repo.yml) meteen die ene repo.
-- **GitLab:** draai de schedule handmatig (**Play**), of trigger de pipeline via
-  een group-webhook.
+Een bestaande **groepsvariabele** `GITLAB_API_TOKEN` is een afwijking: die staat in elk project en geeft
+elke ontwikkelaar met pipeline-rechten een brede token. De onboarding meldt hem; verwijder hem en trek de
+oude token in.
 
-## Model B — kopie per org bijwerken
+Per project maakt de onboarding een project access token `qlik-bot` (rol Developer, scopes `api` en
+`write_repository`, 12 maanden) en zet hem als beschermde, gemaskeerde variabele `QLIK_BOT_TOKEN`. Dat
+token is nodig voor het aanmaken van de release-MR en voor pushes die een pipeline starten. De rol
+Developer is bewust het maximum: een Developer die naar `dev` of `hotfix/*` mag pushen kan het token via
+`.gitlab-ci.yml` toch lezen.
 
-Bij losstaande orgs host je een kopie van `qlik-git-automation` in elke org.
-Updates uitrollen kan zonder handwerk via een van deze routes:
+Lukt het aanmaken niet (sommige abonnementen of namespaces staan project access tokens niet toe, het
+antwoord is dan 401, 403 of 404), dan meldt de onboarding dat en is de terugval een **servicegebruiker**
+met een personal access token (rol Developer), door een beheerder als `QLIK_BOT_TOKEN` gezet. Het token
+verloopt na 12 maanden; de onboarding waarschuwt daarvoor maar roteert niet zelf.
 
-- **Fork + "Sync fork":** fork de canonieke repo naar elke org; werk bij met de
-  GitHub "Sync fork"-knop of `gh repo sync <org>/qlik-git-automation`.
-- **Mirror push:** een workflow in de canonieke repo die bij elke release naar de
-  kopieën pusht (vereist een PAT met toegang tot die orgs).
+## Per nieuwe repo
 
-Omdat consumers naar `@main` van hún org-kopie verwijzen, krijgen ze de update
-zodra de kopie is bijgewerkt — zonder iets in de Qlik-repo's te wijzigen.
+1. Maak de repo of het project aan.
+2. Zet `%gitoqlok_repo%` in de beschrijving.
+3. Wacht op de scan (dagelijks) of start hem handmatig. Daarna staat alles klaar.
+
+Direct, zonder vertraging: draai de scan handmatig voor die ene repo
+(`python scripts/onboard.py --platform github --repo org/repo`), of laat een webhook op "repository
+created" een `repository_dispatch` sturen.
 
 ## Afwijken van de defaults
-Alleen nodig als een repo iets anders wil (ander scriptpad, andere tab-marker,
-andere startversie): pas `qlik-release.yml` in die repo aan. Zie
-[qlik-release.example.yml](../qlik-release.example.yml). Zonder dit bestand gelden
-de defaults.
+
+Pas `qlik-release.yml` in de repo aan (alleen wat afwijkt). Alle sleutels met uitleg:
+[`qlik-release.example.yml`](../qlik-release.example.yml).
+
+## Wat de onboarding niet kan afdwingen
+
+- **GitHub Free, private repo's:** geen branch protection en geen rulesets. De onboarding meldt dit als
+  waarschuwing ("niet af te dwingen"); het proces blijft een afspraak.
+- **GitLab Free:** geen verplichte goedkeuringen. De rolgrens (alleen Maintainers mergen naar `main`), de
+  verplichte pipeline en de hold vormen samen de controle. Dit is geen vier-ogen-controle.
+- **Per klant:** het abonnement bepaalt wat er kan. Leg dat vast per klant voordat je uitrolt.

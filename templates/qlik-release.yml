@@ -1,0 +1,19 @@
+# qlik-release.yml: configuratie van de Qlik Git-automatisering (alleen afwijkingen van de defaults zijn nodig).
+# Dit bestand is van de repo zelf: de onboarding maakt het één keer aan en overschrijft het nooit.
+main_branch: __MAIN_BRANCH__
+dev_branch: dev
+
+# Waar staat het Changelog-tabblad? Leeg = automatisch vinden (alle gevolgde .qvs-bestanden met een
+# `///$tab ...Changelog`-regel). Alle gevonden bestanden worden bijgewerkt.
+load_script:
+  path: ""
+  glob:
+    - "**/Changelog.qvs"
+    - "**/*changelog*.qvs"
+  tab_marker: "Changelog"
+
+# Commit-onderwerpen die nooit als release-inhoud tellen (naast de eigen process-commits).
+skip_release_when:
+  - "Gitoqlok: auto-restore app properties after merge"
+  - "Update branches table"
+  - "Gitoqlok initial commit"
