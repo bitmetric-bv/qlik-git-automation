@@ -1,7 +1,9 @@
-"""semver.py – versiebepaling volgens SemVer (plan v4, B.6; vervangt ADR-0003).
+"""semver.py – versiebepaling met rolling-digit carry (ADR-0003, hersteld).
 
-De bump volgt het zwaarste wijzigingstype in de release: breaking -> MAJOR, feat -> MINOR,
-al het andere -> PATCH. Een hotfix is begrensd op PATCH.
+Elke release verhoogt het laatste segment met 1; elk segment rolt over bij 9:
+    v0.0.1 -> v0.0.2,  v0.0.9 -> v0.1.0,  v0.1.9 -> v0.2.0,  v0.9.9 -> v1.0.0
+Het wijzigingstype (feat, fix, breaking) bepaalt de kop in de changelog, niet het versienummer.
+Alleen de hotfix-grens blijft: een hotfix mag geen feat of breaking bevatten.
 """
 
 from __future__ import annotations
@@ -23,16 +25,15 @@ def parse_version(version: str) -> tuple[int, int, int]:
     return tuple(int(g) for g in match.groups())  # type: ignore[return-value]
 
 
-def bump_version(version: str, kind: str = "patch") -> str:
-    """Verhoog ``version`` met ``kind`` (patch, minor of major)."""
+def bump_version(version: str) -> str:
+    """Verhoog met één stap; elk segment rolt over bij 9."""
     major, minor, patch = parse_version(version)
-    if kind == "major":
-        return f"v{major + 1}.0.0"
-    if kind == "minor":
-        return f"v{major}.{minor + 1}.0"
-    if kind == "patch":
-        return f"v{major}.{minor}.{patch + 1}"
-    raise ValueError(f"Onbekend bump-type: '{kind}'")
+    patch += 1
+    if patch > 9:
+        patch, minor = 0, minor + 1
+    if minor > 9:
+        minor, major = 0, major + 1
+    return f"v{major}.{minor}.{patch}"
 
 
 def max_kind(kinds) -> str | None:
@@ -50,4 +51,4 @@ def next_version(base_tag: str | None, kind: str, cap: str | None = None) -> str
         raise HotfixScopeError(
             f"Een hotfix mag alleen {cap}-wijzigingen bevatten, maar bevat een {kind}-wijziging."
         )
-    return bump_version(base_tag or "v0.0.0", kind)
+    return bump_version(base_tag or "v0.0.0")

@@ -46,9 +46,9 @@ def test_stempel_publiceert_commit_pr_en_check(world):
     w, p = world, LocalPlatform("")
     w.feature_only("one")
     report, _ = stamp_dev(w, p)
-    assert report.ok and report.committed and report.version == "v0.1.0"
-    assert "## [v0.1.0]" in w.show("dev", "CHANGELOG.md")
-    assert [(pr.head, pr.base, pr.title) for pr in p.prs] == [("dev", "main", "Release v0.1.0")]
+    assert report.ok and report.committed and report.version == "v0.0.1"
+    assert "## [v0.0.1]" in w.show("dev", "CHANGELOG.md")
+    assert [(pr.head, pr.base, pr.title) for pr in p.prs] == [("dev", "main", "Release v0.0.1")]
     sha, ok, _ = p.checks[-1]
     assert ok and sha == w.rev("dev")                                        # de check staat op de gepushte head
 
@@ -105,13 +105,13 @@ def test_na_een_release_krijgt_de_nieuwe_dev_head_een_check_en_een_bijgewerkte_p
     """Een push met GITHUB_TOKEN start geen workflow: de release-run moet zelf de check op de restempel zetten."""
     w = world
     w.pr_ready("one")
-    m = w.merge_release("v0.1.0")
+    m = w.merge_release("v0.0.1")
     w.dev.feature("two", "dev", "feat: two", "## Changelog\n- feat: nieuw werk")
     w.dev.git("push", "-q", "origin", "dev")
     _, p = w.run_ci(m)
     sha, ok, _ = p.checks[-1]
     assert ok and sha == w.rev("dev")
-    assert [(pr.head, pr.title) for pr in p.prs] == [("dev", "Release v0.2.0")] and not p.prs[0].hold
+    assert [(pr.head, pr.title) for pr in p.prs] == [("dev", "Release v0.0.2")] and not p.prs[0].hold
 
 
 # ── hold ────────────────────────────────────────────────────────────────────
@@ -135,12 +135,12 @@ def test_hold_zet_en_haalt_vrij_op_basis_van_i5_en_negeert_andere_branches(world
 
 def _hotfix_klaar(w):
     w.pr_ready()
-    m = w.merge_release("v0.1.0")
+    m = w.merge_release("v0.0.1")
     w.run_ci(m)
     w.refresh()
     d = w.dev
     d.switch("main")
-    d.branch("hotfix/x", "v0.1.0")
+    d.branch("hotfix/x", "v0.0.1")
     d.commit("fix.json", "gitoqlok hotfix commit")
     d.git("push", "-q", "origin", "hotfix/x")
     d.switch("dev")
@@ -169,14 +169,14 @@ def test_hotfix_stempel_volgt_de_pr_beschrijving_ook_als_die_later_wijzigt(world
     p.prs.append(pr)
 
     report = stamp_hotfix(w, p)
-    assert report.ok and report.version == "v0.1.1"
+    assert report.ok and report.version == "v0.0.2"
     assert "kpi hersteld" in w.show("hotfix/x", "CHANGELOG.md")
 
     pr.body = "## Changelog\n- fix: kpi anders verwoord"
     report = stamp_hotfix(w, p)
     changelog = w.show("hotfix/x", "CHANGELOG.md")
     assert report.ok and report.committed
-    assert "anders verwoord" in changelog and "kpi hersteld" not in changelog and changelog.count("## [v0.1.1]") == 1
+    assert "anders verwoord" in changelog and "kpi hersteld" not in changelog and changelog.count("## [v0.0.2]") == 1
 
     assert stamp_hotfix(w, p).committed is None                               # en weer stabiel
 
@@ -193,7 +193,7 @@ def test_hotfix_met_een_feat_regel_geeft_een_rode_check_zonder_commit(world):
 
 # ── QA-registratie ──────────────────────────────────────────────────────────
 
-def _na_release(w, tag="v0.1.0", name="one"):
+def _na_release(w, tag="v0.0.1", name="one"):
     w.pr_ready(name)
     m = w.merge_release(tag)
     _, p = w.run_ci(m)
@@ -204,9 +204,9 @@ def test_qa_registreert_exact_de_tagcommit_en_is_idempotent(world):
     w = world
     m, p = _na_release(w)
     ci = w.ci()
-    assert "geregistreerd" in qa.register(CFG, p, ci, "v0.1.0", "success")
+    assert "geregistreerd" in qa.register(CFG, p, ci, "v0.0.1", "success")
     assert [(d.sha, d.status) for d in p.deploys] == [(m, "success")]          # de SHA van de tag, niet main HEAD
-    assert "staat al" in qa.register(CFG, p, ci, "v0.1.0", "success")
+    assert "staat al" in qa.register(CFG, p, ci, "v0.0.1", "success")
     assert len(p.deploys) == 1                                                 # geen tweede registratie
 
 
@@ -214,25 +214,25 @@ def test_qa_mislukte_publicatie_laat_de_vorige_stand_staan_en_retry_werkt(world)
     w = world
     m, p = _na_release(w)
     ci = w.ci()
-    qa.register(CFG, p, ci, "v0.1.0", "failure")
+    qa.register(CFG, p, ci, "v0.0.1", "failure")
     assert [d.status for d in p.deploys] == ["failure"]
-    qa.register(CFG, p, ci, "v0.1.0", "success")                               # opnieuw proberen
+    qa.register(CFG, p, ci, "v0.0.1", "success")                               # opnieuw proberen
     assert [d.status for d in p.deploys] == ["success", "failure"] and p.deploys[0].sha == m
 
 
 def test_qa_oudere_release_vraagt_allow_older_en_rollback_maakt_hem_de_huidige_stand(world):
     w = world
-    m1, p = _na_release(w, "v0.1.0", "one")
+    m1, p = _na_release(w, "v0.0.1", "one")
     w.refresh()
     w.pr_ready("two", "feat: tweede")
-    m2 = w.merge_release("v0.2.0")
+    m2 = w.merge_release("v0.0.2")
     w.run_ci(m2, platform=p)
     ci = w.ci()
-    qa.register(CFG, p, ci, "v0.2.0", "success")
+    qa.register(CFG, p, ci, "v0.0.2", "success")
 
     with pytest.raises(qa.QaError, match="niet de nieuwste"):
-        qa.register(CFG, p, ci, "v0.1.0", "success")
-    qa.register(CFG, p, ci, "v0.1.0", "success", rollback=True, allow_older=True)
+        qa.register(CFG, p, ci, "v0.0.1", "success")
+    qa.register(CFG, p, ci, "v0.0.1", "success", rollback=True, allow_older=True)
     assert [d.sha for d in p.deploys[:2]] == [m1, m2]                          # nieuwste eerst: de rollback
 
 
@@ -245,7 +245,7 @@ def test_qa_weigert_tags_die_geen_release_zijn(world):
     with pytest.raises(qa.QaError, match="bestaat niet"):
         qa.register(CFG, p, ci, "v9.9.9", "success")
     with pytest.raises(qa.QaError):
-        qa.register(CFG, p, ci, "v0.1.0", "misschien")
+        qa.register(CFG, p, ci, "v0.0.1", "misschien")
 
 
 # ── read-only mergecheck (GitLab MR-pipeline) ───────────────────────────────

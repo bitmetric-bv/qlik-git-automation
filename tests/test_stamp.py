@@ -55,11 +55,11 @@ def read(r, path):
 def test_eerste_stempel_schrijft_changelog_en_tabblad(repo):
     repo.feature("one", "dev", "feat: omzet per regio", "## Changelog\n- feat: omzet per regio\n- fix: kpi")
     res, sha = stamp_dev(repo)
-    assert res.version == "v0.1.0" and sha
+    assert res.version == "v0.0.1" and sha
     assert set(res.files) == {"CHANGELOG.md", TAB}
-    assert "## [v0.1.0]" in read(repo, "CHANGELOG.md")
+    assert "## [v0.0.1]" in read(repo, "CHANGELOG.md")
     tab = read(repo, TAB)
-    assert "v0.1.0" in tab and "omzet per regio" in tab and qb.is_valid_block(qb.BLOCK_RE.search(tab).group(0))
+    assert "v0.0.1" in tab and "omzet per regio" in tab and qb.is_valid_block(qb.BLOCK_RE.search(tab).group(0))
     assert repo.git("log", "-1", "--format=%an") == stamp.BOT_NAME
 
 
@@ -87,8 +87,8 @@ def test_nieuwe_breaking_feature_vervangt_het_pending_blok_zonder_dubbele_regels
     repo.feature("two", "dev", "feat!: b", "## Changelog\n- feat!: breuk")
     res, _ = stamp_dev(repo)
     changelog = read(repo, "CHANGELOG.md")
-    assert res.version == "v1.0.0"
-    assert "[v0.1.0]" not in changelog and changelog.count("eerste") == 1 and "breuk" in changelog
+    assert res.version == "v0.0.1"   # het type bepaalt de kop, niet het nummer
+    assert changelog.count("## [v0.0.1]") == 1 and changelog.count("eerste") == 1 and "breuk" in changelog
 
 
 def test_zonder_inhoud_wordt_er_niets_aangemaakt(repo):
@@ -111,9 +111,9 @@ def test_verouderd_tabblad_wordt_door_de_stempel_hersteld(repo):
 def test_na_de_release_is_er_niets_meer_pending(repo):
     repo.feature("one", "dev", "feat: a", "## Changelog\n- feat: a")
     stamp_dev(repo)
-    release(repo, "v0.1.0")
+    release(repo, "v0.0.1")
     res = stamp.compute(stamp.dev_profile(CFG), CFG, repo.path)
-    assert res.base_tag == "v0.1.0" and res.version is None and not res.changed
+    assert res.base_tag == "v0.0.1" and res.version is None and not res.changed
 
 
 def test_alleen_gevolgde_bestanden_tellen_als_tabblad(repo):
@@ -163,17 +163,17 @@ def test_ondiepe_clone_wordt_geweigerd(repo, tmp_path):
 # ── profiel hotfix ──────────────────────────────────────────────────────────
 
 def _met_pending_dev_werk(repo):
-    """Release v0.1.0 gedaan en op dev staat nieuw, gestempeld werk (pending v0.2.0)."""
+    """Release v0.0.1 gedaan en op dev staat nieuw, gestempeld werk (pending v0.0.2)."""
     repo.feature("one", "dev", "feat: a", "## Changelog\n- feat: eerste")
     stamp_dev(repo)
-    release(repo, "v0.1.0")
+    release(repo, "v0.0.1")
     repo.feature("two", "dev", "feat: b", "## Changelog\n- feat: pending dev-werk")
     stamp_dev(repo)
 
 
 def _hotfix_branch(repo):
     repo.switch("main")
-    repo.branch("hotfix/x", "v0.1.0")
+    repo.branch("hotfix/x", "v0.0.1")
     repo.commit("fix.json", "gitoqlok hotfix commit")
     return stamp.hotfix_profile("hotfix/x", CFG)
 
@@ -182,12 +182,12 @@ def test_hotfix_krijgt_eigen_versie_en_alleen_zijn_eigen_regels(repo):
     _met_pending_dev_werk(repo)
     profile = _hotfix_branch(repo)
     res = stamp.compute(profile, CFG, repo.path, pr_text=("fix: spoed", "## Changelog\n- fix: kpi hersteld"))
-    assert res.version == "v0.1.1" and res.base_tag == "v0.1.0"
+    assert res.version == "v0.0.2" and res.base_tag == "v0.0.1"
     stamp.apply(res, repo.path)
     changelog = read(repo, "CHANGELOG.md")
     assert "kpi hersteld" in changelog and "pending dev-werk" not in changelog
-    assert changelog.index("[v0.1.1]") < changelog.index("[v0.1.0]") and "[v0.2.0]" not in changelog
-    assert "v0.1.1" in read(repo, TAB)
+    assert changelog.index("[v0.0.2]") < changelog.index("[v0.0.1]")
+    assert "v0.0.2" in read(repo, TAB)
 
 
 def test_hotfix_is_idempotent(repo):
@@ -236,11 +236,11 @@ def test_check_meldt_i5_als_de_head_main_niet_bevat(repo):
     stamp.commit_stamp(stamp.compute(stamp.dev_profile(CFG), CFG, repo.path), repo.path)
     # een hotfix landt op main terwijl de release-PR (dev) al groen was
     repo.switch("main")
-    repo.branch("hotfix/y", "v0.1.0")
+    repo.branch("hotfix/y", "v0.0.1")
     repo.commit("fix.json", "gitoqlok hotfix commit")
     repo.switch("main")
     repo.merge("hotfix/y", "fix: hotfix H")
-    repo.git("tag", "-a", "v0.1.1", "-m", "v0.1.1")
+    repo.git("tag", "-a", "v0.0.2", "-m", "v0.0.2")
     repo.switch("dev")
 
     problems = stamp.check(stamp.dev_profile(CFG), CFG, repo.path, main_ref="main")

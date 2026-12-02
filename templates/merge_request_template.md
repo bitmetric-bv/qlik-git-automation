@@ -10,9 +10,9 @@
 Eén regel per wijziging die een gebruiker of beheerder moet weten, in de vorm `type: omschrijving`.
 Dit wordt de changelog in CHANGELOG.md en in de Changelog-tab van de app.
 
-  feat:        nieuwe functionaliteit                                (nieuwe MINOR-versie)
-  fix:         correctie van bestaande functionaliteit               (nieuwe PATCH-versie)
-  feat!:       niet-compatibel (veld/QVD/KPI-definitie wijzigt)      (nieuwe MAJOR-versie)
+  feat:        nieuwe functionaliteit                                (kop: Toegevoegd)
+  fix:         correctie van bestaande functionaliteit               (kop: Opgelost)         
+  feat!:       niet-compatibel (veld/QVD/KPI-definitie wijzigt)      (kop: Niet-compatibel)
   chore:/docs: technisch, zonder gebruikersimpact                    (alleen in de release-notes)
 
 Laat je dit leeg, dan wordt de MR-titel de changelogregel.

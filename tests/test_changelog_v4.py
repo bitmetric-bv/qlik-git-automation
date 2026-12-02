@@ -85,7 +85,7 @@ def test_hotfix_is_begrensd_op_patch():
 
 
 def test_zonder_tag_telt_de_baseline_v0_0_0():
-    assert semver.next_version(None, "minor") == "v0.1.0"
+    assert semver.next_version(None, "minor") == "v0.0.1"
 
 
 def test_max_kind_neemt_het_zwaarste():

@@ -1,7 +1,7 @@
 """changelog.py – deterministische changelog uit de regels van PR/MR's (plan v4, B.2 en B.6).
 
 De regels komen uit de sectie ``## Changelog`` van de PR/MR-beschrijving (in de merge-commit), met
-terugval op de titel. Conventional-Commit prefixes bepalen de kop en de SemVer-bump; het pending-blok
+terugval op de titel. Conventional-Commit prefixes bepalen de kop in de changelog (het versienummer telt altijd +1, zie semver.py); het pending-blok
 in ``CHANGELOG.md`` wordt telkens volledig opnieuw berekend, dus een herhaalde run is idempotent.
 """
 
@@ -131,7 +131,8 @@ def changelog_lines(c: Commit) -> list[Line]:
 
 
 def bump_kind(lines: list[Line]) -> str | None:
-    """MAJOR bij een breaking regel, MINOR bij feat, anders PATCH; None zonder regels."""
+    """Zwaarste type (major bij breaking, minor bij feat, anders patch); None zonder regels. Bepaalt alleen
+    de hotfix-grens, niet het versienummer."""
     if not lines:
         return None
     if any(l.breaking for l in lines):

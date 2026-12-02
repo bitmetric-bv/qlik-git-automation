@@ -12,28 +12,23 @@ from core.config import _deep_merge, DEFAULTS
 from core.gitutil import Commit
 
 
-# ── semver: SemVer per type (plan v4, B.6; vervangt de rolling-digit carry) ──
+# ── semver: rolling-digit carry (ADR-0003 hersteld) ──
 
-def test_bump_patch():
+def test_bump_telt_het_laatste_segment_op():
+    assert semver.bump_version("v0.0.1") == "v0.0.2"
     assert semver.bump_version("v1.2.3") == "v1.2.4"
 
 
-def test_bump_minor_en_major_resetten_de_lagere_delen():
-    assert semver.bump_version("v1.2.3", "minor") == "v1.3.0"
-    assert semver.bump_version("v1.2.3", "major") == "v2.0.0"
+def test_bump_rolt_elk_segment_over_bij_9():
+    assert semver.bump_version("v0.0.9") == "v0.1.0"
+    assert semver.bump_version("v0.1.9") == "v0.2.0"
+    assert semver.bump_version("v0.9.9") == "v1.0.0"
+    assert semver.bump_version("v1.9.9") == "v2.0.0"
 
 
-def test_bump_kent_geen_carry_meer_bij_9():
-    assert semver.bump_version("v0.0.9") == "v0.0.10"
-    assert semver.bump_version("v0.9.9", "minor") == "v0.10.0"
-
-
-def test_bump_rejects_unknown_kind():
-    try:
-        semver.bump_version("v1.0.0", "mega")
-    except ValueError:
-        return
-    raise AssertionError("verwacht ValueError")
+def test_het_wijzigingstype_beinvloedt_het_nummer_niet():
+    assert semver.next_version("v0.0.3", "major") == "v0.0.4"
+    assert semver.next_version("v0.0.9", "minor") == "v0.1.0"
 
 
 def test_bump_rejects_garbage():

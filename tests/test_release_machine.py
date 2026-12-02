@@ -26,7 +26,7 @@ def world(tmp_path):
 def _scenario_nieuw_werk_tijdens_release(w):
     """Release-PR groen en gemerged (M); daarna landt er nog een feature op dev (scenario 2)."""
     w.pr_ready("one")
-    m = w.merge_release("v0.1.0")
+    m = w.merge_release("v0.0.1")
     w.dev.feature("two", "dev", "feat: two", "## Changelog\n- feat: nieuw werk tijdens de release")
     w.dev.git("push", "-q", "origin", "dev")
     return m
@@ -37,13 +37,13 @@ def _scenario_nieuw_werk_tijdens_release(w):
 def test_release_happy_path(world):
     w = world
     w.pr_ready()
-    m = w.merge_release("v0.1.0")
+    m = w.merge_release("v0.0.1")
     steps, platform = w.run_ci(m)
     assert steps == list(rel.STEPS)
-    assert w.tag_target("v0.1.0") == m and sorted(platform.releases) == ["v0.1.0"]
-    assert "Gitoqlok-commit" in platform.releases["v0.1.0"]
+    assert w.tag_target("v0.0.1") == m and sorted(platform.releases) == ["v0.0.1"]
+    assert "Gitoqlok-commit" in platform.releases["v0.0.1"]
     assert w.is_ancestor("main", "dev")                                    # I1
-    assert w.show("dev", "CHANGELOG.md").count("## [v0.1.0]") == 1
+    assert w.show("dev", "CHANGELOG.md").count("## [v0.0.1]") == 1
 
 
 # ── T7 / T20: foutinjectie na elke stap en een herstart ─────────────────────
@@ -65,7 +65,7 @@ def test_herstart_na_een_crash_geeft_hetzelfde_resultaat_als_een_ononderbroken_r
     assert crashed.snapshot(p_restart) == expected
 
     dev = crashed.show("dev", "CHANGELOG.md")
-    assert dev.count("## [v0.2.0]") == 1 and "[v0.2.1]" not in dev and "[v0.1.1]" not in dev   # geen nieuwe versie
+    assert dev.count("## [v0.0.2]") == 1 and "[v0.0.3]" not in dev   # geen nieuwe versie
     assert dev.count("nieuw werk tijdens de release") == 1                                      # geen dubbele regels
 
 
@@ -77,9 +77,9 @@ def test_crash_tussen_sync_en_restempel_wordt_door_de_herstart_gerepareerd(world
     with pytest.raises(rel.InjectedFailure):
         w.run_ci(m, platform=LocalPlatform("", shared), fail_after="sync")
     assert w.is_ancestor("main", "dev")                                     # I1 is al waar
-    assert "## [v0.2.0]" not in w.show("dev", "CHANGELOG.md")               # maar er is nog geen restempel
+    assert "## [v0.0.2]" not in w.show("dev", "CHANGELOG.md")               # maar er is nog geen restempel
     w.run_ci(m, platform=LocalPlatform("", shared))
-    assert "## [v0.2.0]" in w.show("dev", "CHANGELOG.md")
+    assert "## [v0.0.2]" in w.show("dev", "CHANGELOG.md")
 
 
 # ── guard en tag ────────────────────────────────────────────────────────────
@@ -87,20 +87,20 @@ def test_crash_tussen_sync_en_restempel_wordt_door_de_herstart_gerepareerd(world
 def test_bestaande_tag_op_een_andere_commit_wordt_nooit_overschreven(world):
     w = world
     w.pr_ready()
-    m = w.merge_release("v0.1.0")
+    m = w.merge_release("v0.0.1")
     d = w.dev
     d.switch("main")
     d.branch("claim", "v0.0.0")
     claim = d.commit("claim.txt", "versienummer geclaimd")
-    d.git("tag", "-a", "v0.1.0", claim, "-m", "geclaimd")
-    d.git("push", "-q", "origin", "refs/tags/v0.1.0")
+    d.git("tag", "-a", "v0.0.1", claim, "-m", "geclaimd")
+    d.git("push", "-q", "origin", "refs/tags/v0.0.1")
     d.switch("dev")
 
     platform = LocalPlatform("")
     with pytest.raises(rel.ReleaseError) as err:
         w.run_ci(m, platform=platform)
     assert err.value.step == "tag"
-    assert w.tag_target("v0.1.0") == claim and platform.releases == {}
+    assert w.tag_target("v0.0.1") == claim and platform.releases == {}
 
 
 def test_squash_release_wordt_door_de_guard_geweigerd(world):
@@ -152,7 +152,7 @@ def test_verouderde_changelog_in_de_release_merge_wordt_geweigerd(world):
     d.git("add", "-A")
     d.git("commit", "-q", "-m", "chore: tabblad terug")
     d.git("push", "-q", "origin", "dev")
-    m = w.merge_release("v0.1.0")
+    m = w.merge_release("v0.0.1")
     with pytest.raises(rel.ReleaseError) as err:
         w.run_ci(m)
     assert err.value.step == "guard" and "I3" in str(err.value) and w.tags() == ["v0.0.0"]
@@ -162,7 +162,7 @@ def test_verouderde_changelog_in_de_release_merge_wordt_geweigerd(world):
 
 def _release_v010_en_pending_dev_werk(w):
     w.pr_ready()
-    m1 = w.merge_release("v0.1.0")
+    m1 = w.merge_release("v0.0.1")
     w.run_ci(m1)
     w.refresh()
     return m1
@@ -171,7 +171,7 @@ def _release_v010_en_pending_dev_werk(w):
 def _hotfix_naar_main(w, main_qvs=None):
     d = w.dev
     d.switch("main")
-    d.branch("hotfix/x", "v0.1.0")
+    d.branch("hotfix/x", "v0.0.1")
     if main_qvs:
         d.write(MAIN_QVS, main_qvs)
         d.git("add", "-A")
@@ -195,19 +195,19 @@ def test_hotfix_release_herstelt_dev_zonder_pending_werk_te_verliezen(world):
     d = w.dev
     d.switch("dev")
     d.feature("two", "dev", "feat: two", "## Changelog\n- feat: pending dev-werk")
-    stamp.commit_stamp(stamp.compute(stamp.dev_profile(CFG), CFG, d.path), d.path)   # pending v0.2.0
+    stamp.commit_stamp(stamp.compute(stamp.dev_profile(CFG), CFG, d.path), d.path)   # pending v0.0.2
     d.git("push", "-q", "origin", "dev")
     h = _hotfix_naar_main(w)
 
     steps, platform = w.run_ci(h)
     assert steps == list(rel.STEPS)
-    assert w.tag_target("v0.1.1") == h
+    assert w.tag_target("v0.0.2") == h
     dev = w.show("dev", "CHANGELOG.md")
-    assert dev.index("[v0.2.0]") < dev.index("[v0.1.1]") < dev.index("[v0.1.0]")
+    assert dev.index("[v0.0.3]") < dev.index("[v0.0.2]") < dev.index("[v0.0.1]")
     assert dev.count("pending dev-werk") == 1 and dev.count("kpi hersteld") == 1
     assert "pending dev-werk" not in w.show("main", "CHANGELOG.md")                  # hotfix nam dev-werk niet mee
     assert w.is_ancestor("main", "dev")
-    assert w.show("dev", TAB).count("v0.2.0") >= 1 and "v0.1.1" in w.show("dev", TAB)
+    assert "v0.0.3" in w.show("dev", TAB) and "v0.0.2" in w.show("dev", TAB)
 
 
 def test_conflict_buiten_gegenereerde_bestanden_geeft_een_sync_fout_en_herstart_daarna(world):
@@ -230,7 +230,7 @@ def test_conflict_buiten_gegenereerde_bestanden_geeft_een_sync_fout_en_herstart_
     with pytest.raises(rel.ReleaseError) as err:
         w.run_ci(h, platform=LocalPlatform("", shared))
     assert err.value.step == "sync" and MAIN_QVS in str(err.value)
-    assert w.tag_target("v0.1.1") == h and sorted(shared) == ["v0.1.1"]               # release wel af
+    assert w.tag_target("v0.0.2") == h and sorted(shared) == ["v0.0.2"]               # release wel af
     assert w.rev("dev") == dev_before                                                  # merge is afgebroken, niets half gepusht
 
     # een mens lost het conflict op (Main.qvs) en pusht dev; daarna kan dezelfde release herstarten
@@ -246,9 +246,9 @@ def test_conflict_buiten_gegenereerde_bestanden_geeft_een_sync_fout_en_herstart_
     d.git("push", "-q", "origin", "dev")
 
     steps, platform = w.run_ci(h, platform=LocalPlatform("", shared))
-    assert steps == list(rel.STEPS) and sorted(platform.releases) == ["v0.1.1"]       # geen tweede release
+    assert steps == list(rel.STEPS) and sorted(platform.releases) == ["v0.0.2"]       # geen tweede release
     dev = w.show("dev", "CHANGELOG.md")
-    assert dev.index("[v0.2.0]") < dev.index("[v0.1.1]") and dev.count("pending") == 1
+    assert dev.index("[v0.0.3]") < dev.index("[v0.0.2]") and dev.count("pending") == 1
 
 
 # ── push-race bij de sync ───────────────────────────────────────────────────
@@ -287,7 +287,7 @@ def test_sync_doet_niets_als_main_al_in_dev_zit(world):
 def test_stempelen_zonder_sync_is_verboden(world):
     w = world
     w.pr_ready()
-    w.merge_release("v0.1.0")                                                      # main loopt voor op dev
+    w.merge_release("v0.0.1")                                                      # main loopt voor op dev
     d = w.dev
     d.switch("dev")
     d.feature("two", "dev", "feat: two", "## Changelog\n- feat: x")
