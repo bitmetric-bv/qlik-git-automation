@@ -1,75 +1,208 @@
-# GitLab CI voor de Qlik Git release-automatisering.
+# GitLab CI voor de Qlik Git-automatisering (plan v4). Zelfde scripts als de GitHub-workflows.
 #
-# Consumer-repos nemen dit over via een remote include:
+# Consumer-projecten nemen dit over via een remote include:
 #
 #   include:
 #     - project: 'bitmetric-bv/qlik-git-automation'
 #       file: '/.gitlab-ci.yml'
-#       ref: main
+#       ref: v1
 #
-# Identiek gedrag als de GitHub-workflows: dezelfde portable scripts draaien.
-# De scripts zitten niet in `include` (dat pakt alleen YAML), dus elke job
-# cloont de automation-repo — het GitLab-equivalent van "checkout automation".
+# Twee identiteiten (plan B.7):
+#   CI_JOB_TOKEN     lezen, releases (de Releases API maakt de tag mee aan) en deployments.
+#   QLIK_BOT_TOKEN   project access token, rol Developer, als protected + masked projectvariabele.
+#                    Nodig voor MR-acties en pushes met pipeline. Alleen beschikbaar op beschermde
+#                    branches (dev, hotfix/*, main); de MR-pipelines krijgen het bewust niet
+#                    (projectinstelling protect_merge_request_pipelines = false).
+#
+# Aanpasbaar via CI-variabelen op het project: QLIK_DEV_BRANCH, QLIK_MAIN_BRANCH, AUTOMATION_REF.
+# Zet daarnaast in de config (qlik-release.yml) dezelfde branchnamen als je afwijkt van dev/main.
+#
+# De scripts zitten niet in `include` (dat pakt alleen YAML), dus elke job cloont de automation-repo,
+# het GitLab-equivalent van "checkout automation".
+
+workflow:
+  # Een wachtende release-pipeline mag niet door een nieuwere worden afgebroken: dan zou een release
+  # (tag) blijven liggen. De writer-jobs zijn bovendien interruptible: false.
+  auto_cancel:
+    on_new_commit: none
 
 stages:
   - onboard
-  - preview
-  - release-pr
+  - hold
+  - stamp
+  - check
   - release
+  - qa
 
 variables:
-  AUTOMATION_REPO: "https://gitlab.com/bitmetric-bv/qlik-git-automation.git"
+  AUTOMATION_PROJECT_PATH: "bitmetric-bv/qlik-git-automation"
+  AUTOMATION_REPO: "https://gitlab.com/${AUTOMATION_PROJECT_PATH}.git"
   AUTOMATION_REF: "main"
+  QLIK_DEV_BRANCH: "dev"
+  QLIK_MAIN_BRANCH: "main"
+  # Volledige historie en tags: first-parent, merge-base, tags en de changelog-range hangen ervan af.
+  # (De standaard van een project is een ondiepe clone van 20 commits.)
+  GIT_DEPTH: "0"
+  GIT_STRATEGY: "clone"
 
 .qlik_base:
-  image: python:3.11-slim
+  image: python:3.12-slim
+  interruptible: false
   before_script:
     - apt-get update -qq && apt-get install -y -qq git >/dev/null
-    - pip install --quiet requests pyyaml google-genai
+    - pip install --quiet requests pyyaml
     - git clone --depth 1 --branch "$AUTOMATION_REF" "$AUTOMATION_REPO" /tmp/automation
 
-# Zero-touch onboarding: geplande group-scan die nieuwe Qlik-projecten seedt.
-# Draait ALLEEN in de automation-repo zelf op een pipeline-schedule; consumers
-# includen dit bestand maar de guard voorkomt dat de job bij hen start.
-# Zet in dit project een schedule (Settings -> CI/CD -> Pipeline schedules) met
-# variabele GROUP_ID (group-pad of -id) en secret GITLAB_API_TOKEN.
+# ── onboarding en eigen tests (alleen in de automation-repo zelf) ───────────────────────────────
+
+# Zero-touch onboarding: geplande group-scan die nieuwe Qlik-projecten seedt. Draait ALLEEN in de
+# automation-repo op een pipeline-schedule; consumers includen dit bestand maar de guard voorkomt dat de
+# job bij hen start. Zet in dit project een schedule met variabele GROUP_ID en de onboarding-variabele
+# GITLAB_API_TOKEN (alleen beschikbaar voor schedule-pipelines op main).
 qlik_onboard_scan:
-  image: python:3.11-slim
+  image: python:3.12-slim
   stage: onboard
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "schedule" && $CI_PROJECT_PATH == "bitmetric-bv/qlik-git-automation"'
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $CI_PROJECT_PATH == $AUTOMATION_PROJECT_PATH'
   before_script:
     - pip install --quiet requests
   script:
     - python scripts/gitlab_init.py
 
-# feature -> dev : deterministische changelog-preview op de MR-branch
-qlik_changelog_preview:
-  extends: .qlik_base
-  stage: preview
+qlik_selftest:
+  image: python:3.12-slim
+  stage: check
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "dev"'
+    - if: '$CI_PROJECT_PATH == $AUTOMATION_PROJECT_PATH && ($CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "merge_request_event")'
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq git >/dev/null
+    - pip install --quiet pytest requests pyyaml
   script:
-    - git checkout -B "$CI_COMMIT_REF_NAME"
-    - python /tmp/automation/scripts/qlik_preview.py
-    - git push "https://oauth2:${GITLAB_API_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git" HEAD:"$CI_MERGE_REQUEST_SOURCE_BRANCH_NAME"
+    - python -m pytest tests/ -q
 
-# push naar dev : maak/bijwerk de dev -> main MR met titel + changelog-omschrijving
-qlik_release_mr:
+# ── hold: blokkeer verouderde release-/hotfix-MR's direct na een wijziging van main ──────────────
+# Eerste stage, buiten de writer-lock: snel en idempotent. Zet alleen een titelprefix.
+qlik_hold:
   extends: .qlik_base
-  stage: release-pr
+  stage: hold
   rules:
-    - if: '$CI_COMMIT_BRANCH == "dev" && $CI_COMMIT_MESSAGE !~ /\[skip release\]/'
+    - if: '$CI_PROJECT_PATH == $AUTOMATION_PROJECT_PATH'
+      when: never
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $QLIK_MAIN_BRANCH'
   script:
-    - git fetch --tags
-    - python /tmp/automation/scripts/gitlab_release_mr.py
+    - python /tmp/automation/scripts/qlik_hold.py
 
-# dev -> main : versie, changelog, injectie, commit-back, tag + release
+# ── stempel: dev en hotfix/* (branch-pipelines, dus met het bot-token) ──────────────────────────
+qlik_stamp_dev:
+  extends: .qlik_base
+  stage: stamp
+  resource_group: qlik-writer
+  rules:
+    - if: '$CI_PROJECT_PATH == $AUTOMATION_PROJECT_PATH'
+      when: never
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $QLIK_DEV_BRANCH'
+  script:
+    - python /tmp/automation/scripts/qlik_stamp.py --profile dev
+
+# Ook te starten op een bestaande hotfixbranch (API of "Run pipeline") nadat de MR-beschrijving is
+# gewijzigd: een wijziging van de beschrijving start zelf geen pipeline.
+qlik_stamp_hotfix:
+  extends: .qlik_base
+  stage: stamp
+  resource_group: qlik-writer
+  rules:
+    - if: '$CI_PROJECT_PATH == $AUTOMATION_PROJECT_PATH'
+      when: never
+    - if: '($CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "api" || $CI_PIPELINE_SOURCE == "web") && $CI_COMMIT_BRANCH =~ /^hotfix\//'
+  script:
+    - python /tmp/automation/scripts/qlik_stamp.py --profile hotfix
+
+# ── mergecheck: read-only controle in de MR-pipeline, zonder bot-token ─────────────────────────
+# Is de stempel actueel en bevat de head de actuele main (I5)? "Pipelines must succeed" maakt hier de
+# verplichte check van. Schrijft niets; de job-token volstaat (lezen).
+qlik_mergecheck_dev:
+  extends: .qlik_base
+  stage: check
+  interruptible: true
+  rules:
+    - if: '$CI_PROJECT_PATH == $AUTOMATION_PROJECT_PATH'
+      when: never
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $QLIK_MAIN_BRANCH && $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME == $QLIK_DEV_BRANCH'
+  script:
+    - python /tmp/automation/scripts/qlik_stamp.py --profile dev --check
+
+qlik_mergecheck_hotfix:
+  extends: .qlik_base
+  stage: check
+  interruptible: true
+  rules:
+    - if: '$CI_PROJECT_PATH == $AUTOMATION_PROJECT_PATH'
+      when: never
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $QLIK_MAIN_BRANCH && $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME =~ /^hotfix\//'
+  script:
+    - python /tmp/automation/scripts/qlik_stamp.py --profile hotfix --check
+
+# ── feature-MR's naar dev: een lichte job zodat er een pipeline bestaat ──────────────────────────
+# "Pipelines must succeed" telt een MR zonder enige pipeline als niet geslaagd, en die instelling is
+# projectbreed (gemeten/gedocumenteerd). Zonder deze job zou geen enkele feature-MR naar dev nog te
+# mergen zijn. De job waarschuwt alleen (nooit een fout) als de MR-beschrijving geen '## Changelog' heeft.
+qlik_mr_lint:
+  image: alpine:3.20
+  stage: check
+  interruptible: true
+  rules:
+    - if: '$CI_PROJECT_PATH == $AUTOMATION_PROJECT_PATH'
+      when: never
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $QLIK_DEV_BRANCH'
+  script:
+    - |
+      if printf '%s' "$CI_MERGE_REQUEST_DESCRIPTION" | grep -q '^## Changelog'; then
+        echo "OK: de sectie '## Changelog' is aanwezig."
+      else
+        echo "WAARSCHUWING: geen '## Changelog'-sectie in de MR-beschrijving; de MR-titel wordt de changelogregel."
+      fi
+
+# ── release: na een merge naar main (tag, release, sync, restempel, verificatie) ────────────────
+# Draait met de rechten van de gebruiker die mergede (de job-token): alleen Maintainers mogen naar main
+# mergen en de beschermde v*-tag aanmaken. Een retry door een Developer faalt dus op de tag; laat een
+# Maintainer de job opnieuw starten.
 qlik_release:
   extends: .qlik_base
   stage: release
+  resource_group: qlik-writer
   rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_PROJECT_PATH == $AUTOMATION_PROJECT_PATH'
+      when: never
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $QLIK_MAIN_BRANCH'
   script:
-    - git fetch --tags
     - python /tmp/automation/scripts/qlik_release.py
+
+# ── QA-registratie: handmatige jobs in de tag-pipeline van een release ──────────────────────────
+# Pipeline-variabelen meegeven mag standaard niet (ci_pipeline_variables_minimum_override_role), dus
+# elke uitkomst is een eigen job. De registratie volgt altijd de commit van de tag.
+.qlik_qa:
+  extends: .qlik_base
+  stage: qa
+  interruptible: true
+  rules:
+    - if: '$CI_PROJECT_PATH == $AUTOMATION_PROJECT_PATH'
+      when: never
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/'
+      when: manual
+      allow_failure: true
+
+qlik_qa_success:
+  extends: .qlik_qa
+  script:
+    - python /tmp/automation/scripts/qlik_qa.py --tag "$CI_COMMIT_TAG" --result success
+
+qlik_qa_failure:
+  extends: .qlik_qa
+  script:
+    - python /tmp/automation/scripts/qlik_qa.py --tag "$CI_COMMIT_TAG" --result failure
+
+# Terugrollen naar een oudere release: start deze job in de tag-pipeline van die oudere tag.
+qlik_qa_rollback:
+  extends: .qlik_qa
+  script:
+    - python /tmp/automation/scripts/qlik_qa.py --tag "$CI_COMMIT_TAG" --result success --rollback --allow-older

@@ -1,8 +1,11 @@
 name: Qlik Release (Reusable)
 
-# Herbruikbare workflow: draait op merge dev -> main in de consumer-repo.
-# Bepaalt versie, bouwt changelog/release-notes, injecteert het Qlik-blok,
-# commit terug naar main en maakt tag + release.
+# Herbruikbare workflow: draait op elke push naar main in de consumer-repo, dus na het mergen van de
+# release-PR (dev -> main) of een hotfix-PR (plan v4, B.2).
+#
+# Een convergentiemachine: guard, tag, release, sync main -> dev, restempel van dev en verificatie.
+# Elke stap is herhaalbaar; een re-run gaat verder vanaf de bestaande toestand. Werkt op de
+# merge-commit uit de gebeurtenis (github.sha), schrijft nooit naar main en overschrijft nooit een tag.
 
 on:
   workflow_call:
@@ -12,41 +15,47 @@ on:
         type: string
         required: false
         default: bitmetric-bv/qlik-git-automation
-    secrets:
-      GEMINI_API_KEY:
+      automation_ref:
+        description: "branch of tag van qlik-git-automation (de scripts draaien op dezelfde versie als deze workflow)"
+        type: string
         required: false
+        default: main
 
 permissions:
   contents: write
+  pull-requests: write
+  statuses: write
 
 jobs:
   release:
+    name: Qlik release
     runs-on: ubuntu-latest
-    name: Qlik Release
+    concurrency:
+      group: qlik-writer-${{ github.repository }}
+      cancel-in-progress: false
+      queue: max
     steps:
-      - name: Checkout consumer repo (main)
+      - name: Checkout consumer repo (volledige historie en tags)
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
 
       - name: Install dependencies
-        run: pip install requests pyyaml google-genai
+        run: pip install requests pyyaml
 
       - name: Checkout automation repo (scripts)
         uses: actions/checkout@v4
         with:
           repository: ${{ inputs.automation_repo }}
-          ref: main
+          ref: ${{ inputs.automation_ref }}
           path: automation
 
-      - name: Run release script
+      - name: Release
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: python automation/scripts/qlik_release.py

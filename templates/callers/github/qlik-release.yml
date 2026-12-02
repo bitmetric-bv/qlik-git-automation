@@ -1,0 +1,21 @@
+name: Qlik Release
+
+# Beheerd door qlik-git-automation: niet handmatig wijzigen (de onboarding werkt dit bestand bij).
+# Draait na elke merge naar de hoofdbranch (release- of hotfix-PR): tag, release, sync main -> dev en
+# restempel van dev. Schrijft nooit naar de hoofdbranch.
+on:
+  push:
+    branches:
+      - __MAIN_BRANCH__
+
+permissions:
+  contents: write
+  pull-requests: write
+  statuses: write
+
+jobs:
+  release:
+    uses: __AUTO_ORG__/qlik-git-automation/.github/workflows/release.yml@__AUTO_REF__
+    with:
+      automation_repo: __AUTO_ORG__/qlik-git-automation
+      automation_ref: __AUTO_REF__
