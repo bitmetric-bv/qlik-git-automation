@@ -40,7 +40,7 @@ hotfix/*   --PR-->  main                          (spoedfix vanaf de laatste rel
   en de release. Daarna: Gitoqlok **Update** in de release-app naar de commit uit de release-notes,
   handmatig publiceren naar QA en de publicatie registreren (workflow *Qlik QA gepubliceerd*).
 - Een **hotfix** maak je met een `hotfix/<naam>`-branch vanaf de laatste release-tag, met een eigen PR
-  naar `main`. Die bevat alleen jouw fix en krijgt een eigen PATCH-versie. Daarna komt hij vanzelf terug in `dev`.
+  naar `main`. Die bevat alleen een fix (geen `feat:`) en krijgt een eigen versie (+1). Daarna komt hij vanzelf terug in `dev`.
 - De **prd-app** wordt alleen bijgewerkt met een Gitoqlok-*pull* van `main`.
   **Vanuit prd wordt nooit gecommit of gepusht.** Prd en dev zijn twee aparte apps met
   eigen app-ID's; commits vanuit prd veroorzaken diff-ruis (andere app-ID in media-URL's,

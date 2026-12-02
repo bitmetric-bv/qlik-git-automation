@@ -23,12 +23,8 @@ DEFAULTS: dict[str, Any] = {
         "glob": ["**/Changelog.qvs", "**/*changelog*.qvs"],
         "tab_marker": "Changelog",
     },
-    "initial_version": "v0.0.1",
-    # Werk de dev-branch na een release fast-forward bij naar main, zodat de
-    # integratiebranch niet achterloopt op de release-commit.
-    "sync_dev_after_release": True,
-    # Commit-berichten die géén release mogen veroorzaken (naast de automatische
-    # [skip release]-marker en bot-commits). Bedoeld voor Gitoqlok-housekeeping.
+    # Commit-berichten die géén release mogen veroorzaken (naast de eigen
+    # process-commits). Bedoeld voor Gitoqlok-housekeeping.
     "skip_release_when": [
         "Gitoqlok: auto-restore app properties after merge",
         "Update branches table",

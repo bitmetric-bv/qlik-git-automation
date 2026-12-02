@@ -86,7 +86,7 @@ def sync_main_into_dev(config: dict, cwd: str, platform: Platform) -> SyncOutcom
 
     Een conflict uitsluitend in gegenereerde bestanden (``CHANGELOG.md`` en de tabbladbestanden) wordt
     opgelost door de kant van ``main`` te nemen; ``stamp_dev`` rekent het pending-blok daarna opnieuw uit.
-    Elk ander conflict breekt af en wordt gemeld (de aanroeper maakt een sync-PR/MR).
+    Elk ander conflict breekt af en wordt gemeld (de release-job faalt dan; een sync-PR/MR bestaat nog niet).
     """
     main, dev = config["main_branch"], config["dev_branch"]
     for _ in range(MAX_ATTEMPTS):
