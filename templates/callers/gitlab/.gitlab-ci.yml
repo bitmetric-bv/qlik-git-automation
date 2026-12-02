@@ -1,0 +1,9 @@
+# Beheerd door qlik-git-automation: niet handmatig wijzigen (de onboarding werkt dit bestand bij).
+# Heeft het project eigen CI-jobs, voeg dan alleen onderstaande include toe aan het eigen bestand.
+#
+# Vereist op het project: de CI-variabele QLIK_BOT_TOKEN (project access token, rol Developer,
+# protected + masked). De onboarding zet die, voor zover het GitLab-abonnement het toestaat.
+include:
+  - project: '__AUTO_PROJECT__'
+    file: '/.gitlab-ci.yml'
+    ref: __AUTO_REF__

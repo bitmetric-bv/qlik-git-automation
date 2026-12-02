@@ -1,7 +1,7 @@
 <!--
 BEHEERD BESTAND — niet in deze repo aanpassen.
 Bron: bitmetric-bv/qlik-git-automation/templates/qlik-conventions.md
-Wijzigingen worden bij de volgende scan (elk uur) naar alle Qlik-repo's gesynct.
+Wijzigingen worden bij de volgende scan naar alle Qlik-repo's gesynct (alleen als je het bestand niet lokaal hebt aangepast).
 App-specifieke info hoort in CLAUDE.md in de root van de repo.
 -->
 
@@ -25,21 +25,29 @@ objecten; Git is de versiegeschiedenis. Behandel de bestanden daarom voorzichtig
 ## Branches en release
 
 ```
-feature/*  --PR-->  dev  --PR-->  main  (= release, automatisch getagd vX.Y.Z)
+feature/*  --PR-->  dev  --release-PR-->  main  (= release, automatisch getagd vX.Y.Z)
+hotfix/*   --PR-->  main                          (spoedfix vanaf de laatste release-tag)
 ```
 
-- Gitoqlok commit vanuit de **dev-app** naar `dev` (of een `feature/*`-branch).
-- Een merge `dev -> main` start de release: versie, tag, `CHANGELOG.md` en het
-  *Log & Version*-blok in de Changelog-tab van het laadscript worden automatisch gemaakt.
-  Pas deze **nooit** handmatig aan en bepaal zelf geen versienummer.
-- De **prd-app** wordt alleen bijgewerkt met een Gitoqlok-*pull* van `main`/tag.
+- Gitoqlok commit vanuit je **eigen werkkopie** naar je eigen branch. Een app **is** een branch:
+  een app kan niet van branch wisselen.
+- Een PR naar `dev` heeft een sectie **`## Changelog`**: één regel per wijziging als `type: omschrijving`
+  (`feat:` nieuw, `fix:` correctie, `feat!:` niet-compatibel). Daaruit maakt de CI de changelog.
+  Merge altijd met een **merge-commit** en pas het merge-bericht niet aan.
+- Na elke merge naar `dev` werkt de CI `CHANGELOG.md`, het *Log & Version*-blok in de Changelog-tab en de
+  **release-PR `dev → main`** bij. Pas die **nooit** handmatig aan en bepaal zelf geen versienummer.
+- De release-PR wordt goedgekeurd en gemerged met een merge-commit: dat **is** de release. De CI maakt de tag
+  en de release. Daarna: Gitoqlok **Update** in de release-app naar de commit uit de release-notes,
+  handmatig publiceren naar QA en de publicatie registreren (workflow *Qlik QA gepubliceerd*).
+- Een **hotfix** maak je met een `hotfix/<naam>`-branch vanaf de laatste release-tag, met een eigen PR
+  naar `main`. Die bevat alleen jouw fix en krijgt een eigen PATCH-versie. Daarna komt hij vanzelf terug in `dev`.
+- De **prd-app** wordt alleen bijgewerkt met een Gitoqlok-*pull* van `main`.
   **Vanuit prd wordt nooit gecommit of gepusht.** Prd en dev zijn twee aparte apps met
   eigen app-ID's; commits vanuit prd veroorzaken diff-ruis (andere app-ID in media-URL's,
   andere bookmark-ID's) en back-merges.
-- Commit nooit rechtstreeks op `main`. Branch protection is in deze org niet technisch
-  afgedwongen, dus dit is een afspraak.
+- Commit nooit rechtstreeks op `main`: dat blokkeert de release-controle. Waar branch protection
+  beschikbaar is, wordt dat afgedwongen; anders is het een afspraak.
 - Commitberichten van Gitoqlok eindigen op tags als `[%_OBJECTS_%%_SCRIPT_%]`; laat die staan.
-  Commits met `[skip release]` veroorzaken geen release.
 
 ## Wat je als Claude mag en niet mag
 
@@ -75,6 +83,8 @@ feature/*  --PR-->  dev  --PR-->  main  (= release, automatisch getagd vX.Y.Z)
 
 1. Maak een `feature/<korte-naam>`-branch vanaf `dev`.
 2. Houd wijzigingen klein en beschrijf *wat en waarom* in het commitbericht.
-3. Open een PR naar `dev`; laat de changelog-preview draaien.
-4. Zeg expliciet wat de gebruiker daarna in Gitoqlok moet doen (pull in dev-app, controleren,
-   later pull in prd).
+3. Voor je verder werkt: merge `dev` in je branch (niet rebasen) en doe in Qlik een Gitoqlok **Update**.
+   Wie dat overslaat en commit, draait het werk van collega's terug op zijn eigen branch.
+4. Open een PR naar `dev` met een goede **`## Changelog`**-sectie (zie hierboven).
+5. Zeg expliciet wat de gebruiker daarna in Gitoqlok moet doen (Update in de dev-app, controleren,
+   later de release-app bijwerken).
