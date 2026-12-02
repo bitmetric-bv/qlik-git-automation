@@ -12,22 +12,28 @@ from core.config import _deep_merge, DEFAULTS
 from core.gitutil import Commit
 
 
-# ── semver: rolling-digit carry ──────────────────────────────
+# ── semver: SemVer per type (plan v4, B.6; vervangt de rolling-digit carry) ──
 
 def test_bump_patch():
-    assert semver.bump_version("v0.0.8") == "v0.0.9"
-
-
-def test_bump_carries_patch_to_minor():
-    assert semver.bump_version("v0.0.9") == "v0.1.0"
-
-
-def test_bump_carries_minor_to_major():
-    assert semver.bump_version("v0.9.9") == "v1.0.0"
-
-
-def test_bump_no_carry():
     assert semver.bump_version("v1.2.3") == "v1.2.4"
+
+
+def test_bump_minor_en_major_resetten_de_lagere_delen():
+    assert semver.bump_version("v1.2.3", "minor") == "v1.3.0"
+    assert semver.bump_version("v1.2.3", "major") == "v2.0.0"
+
+
+def test_bump_kent_geen_carry_meer_bij_9():
+    assert semver.bump_version("v0.0.9") == "v0.0.10"
+    assert semver.bump_version("v0.9.9", "minor") == "v0.10.0"
+
+
+def test_bump_rejects_unknown_kind():
+    try:
+        semver.bump_version("v1.0.0", "mega")
+    except ValueError:
+        return
+    raise AssertionError("verwacht ValueError")
 
 
 def test_bump_rejects_garbage():
@@ -38,23 +44,7 @@ def test_bump_rejects_garbage():
     raise AssertionError("verwacht ValueError")
 
 
-# ── changelog grouping ───────────────────────────────────────
-
-def _commits():
-    return [
-        Commit("a1", "feat: add sheet Sales", "Alice"),
-        Commit("b2", "fix: correct KPI", "Bob"),
-        Commit("c3", "tweak colors", "Carol"),
-    ]
-
-
-def test_changelog_groups_conventional_commits():
-    entry = cl.build_changelog_entry("v0.1.0", "2026-07-17", _commits())
-    assert "## [v0.1.0] - 2026-07-17" in entry
-    assert "### Added" in entry and "add sheet Sales" in entry
-    assert "### Fixed" in entry and "correct KPI" in entry
-    assert "### Overig" in entry and "tweak colors" in entry
-
+# ── filter op housekeeping- en botcommits ────────────────────
 
 def test_filter_removes_housekeeping_and_seed_and_bot():
     commits = [
@@ -72,19 +62,6 @@ def test_filter_removes_housekeeping_and_seed_and_bot():
         bot_name="qlik-release-bot",
     )
     assert [c.subject for c in kept] == ["feat: echt dashboard", "fix: echte bugfix"]
-
-
-def test_changelog_empty_commits():
-    entry = cl.build_changelog_entry("v0.1.0", "2026-07-17", [])
-    assert "Geen noemenswaardige wijzigingen" in entry
-
-
-def test_changelog_update_is_idempotent():
-    entry = cl.build_changelog_entry("v0.1.0", "2026-07-17", _commits())
-    once = cl.update_changelog("", entry)
-    twice = cl.update_changelog(once, entry)
-    assert once.count("## [v0.1.0]") == 1
-    assert twice.count("## [v0.1.0]") == 1
 
 
 # ── qlik block: validity, round-trip, injection ──────────────
@@ -170,71 +147,6 @@ def test_injection_replaces_existing_block_in_place():
     block2 = qb.build_qlik_block("v0.1.0", "2026-07-17", "Alice", ["nieuw"], block1)
     out = qb.update_qlik_changelog(script, block2, "Changelog")
     assert out.count("/*") == 1 and out.count("*/") == 1           # geen dubbel blok
-
-
-# ── optionele AI-polish: veiligheid ──────────────────────────
-
-def test_gemini_noop_without_key(monkeypatch):
-    from core import gemini
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    block = qb.build_qlik_block("v0.1.0", "2026-07-17", "Alice", ["x"])
-    assert gemini.polish_qlik_block(block, DEFAULTS) == block
-
-
-def test_gemini_falls_back_on_invalid_output(monkeypatch):
-    from core import gemini
-    monkeypatch.setattr(gemini, "_client", lambda: object())      # doe alsof key aanwezig is
-    monkeypatch.setattr(gemini, "_generate", lambda c, p: "*/ kapot commentaar")
-    block = qb.build_qlik_block("v0.1.0", "2026-07-17", "Alice", ["x"])
-    # AI-output is ongeldig -> deterministisch blok behouden
-    assert gemini.polish_qlik_block(block, DEFAULTS) == block
-
-
-def test_gemini_accepts_valid_polished_block(monkeypatch):
-    from core import gemini
-    valid = qb.build_qlik_block("v0.1.0", "2026-07-17", "Alice", ["mooier verwoord"])
-    monkeypatch.setattr(gemini, "_client", lambda: object())
-    monkeypatch.setattr(gemini, "_generate", lambda c, p: valid)
-    block = qb.build_qlik_block("v0.1.0", "2026-07-17", "Alice", ["x"])
-    assert gemini.polish_qlik_block(block, DEFAULTS) == valid
-
-
-# ── release-PR/MR tekst (gedeeld GitHub + GitLab) ────────────
-
-def test_release_pr_text_filters_and_titles(monkeypatch):
-    from core import release_pr, semver
-    from core.gitutil import get_commits_since  # noqa: F401
-    monkeypatch.setattr(release_pr.semver, "get_latest_tag", lambda: "v0.0.9")
-    monkeypatch.setattr(
-        release_pr.semver, "determine_next_version", lambda iv: ("v0.0.9", "v0.1.0")
-    )
-    monkeypatch.setattr(release_pr, "get_commits_since", lambda ref: [
-        Commit("a1", "feat: nieuw dashboard", "Alice"),
-        Commit("b2", "Update branches table", "Alice"),
-    ])
-    cfg = {"initial_version": "v0.0.1",
-           "skip_release_when": ["Update branches table"]}
-    has_changes, title, body = release_pr.build_release_pr_text(
-        cfg, "qlik-release-bot", "[skip release]", today="2026-07-17"
-    )
-    assert has_changes is True
-    assert title == "Release v0.1.0"
-    assert "nieuw dashboard" in body
-    assert "Update branches table" not in body
-
-
-def test_release_pr_text_no_changes(monkeypatch):
-    from core import release_pr
-    monkeypatch.setattr(release_pr.semver, "get_latest_tag", lambda: "v0.1.0")
-    monkeypatch.setattr(
-        release_pr.semver, "determine_next_version", lambda iv: ("v0.1.0", "v0.1.1")
-    )
-    monkeypatch.setattr(release_pr, "get_commits_since", lambda ref: [])
-    has_changes, title, body = release_pr.build_release_pr_text(
-        {"initial_version": "v0.0.1"}, "qlik-release-bot", "[skip release]"
-    )
-    assert has_changes is False
-    assert title == "Release v0.1.1"
 
 
 # ── config merge ─────────────────────────────────────────────

@@ -34,9 +34,6 @@ DEFAULTS: dict[str, Any] = {
         "Update branches table",
         "Gitoqlok initial commit",
     ],
-    "ai": {
-        "polish": ["release_notes", "qlik_block"],
-    },
 }
 
 CONFIG_FILENAMES = ("qlik-release.yml", "qlik-release.yaml", ".qlik-release.yml")
