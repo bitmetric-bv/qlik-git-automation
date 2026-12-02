@@ -67,7 +67,7 @@ qlik_onboard_scan:
   before_script:
     - pip install --quiet requests
   script:
-    - python scripts/gitlab_init.py
+    - python scripts/onboard.py --platform gitlab
 
 qlik_selftest:
   image: python:3.12-slim

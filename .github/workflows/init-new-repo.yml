@@ -1,20 +1,24 @@
 name: Init New Repository
 
+# Onboardt direct één nieuwe repo (dezelfde onboarding als de dagelijkse scan, beperkt tot die repo).
+# Te starten met een organization-webhook "repository created" -> repository_dispatch [repo-created].
+
 on:
   repository_dispatch:
     types: [repo-created]
 
+permissions:
+  contents: read
+
 jobs:
   init-repo:
     runs-on: ubuntu-latest
-
     steps:
       - name: Validate payload
+        env:
+          REPOSITORY: ${{ github.event.client_payload.repository }}
         run: |
-          echo "Event type: ${{ github.event.action }}"
-          echo "Payload: ${{ toJson(github.event.client_payload) }}"
-
-          if [ -z "${{ github.event.client_payload.repository }}" ]; then
+          if [ -z "$REPOSITORY" ]; then
             echo "ERROR: No repository provided in payload"
             exit 1
           fi
@@ -25,19 +29,16 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: "3.12"
 
       - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
+        run: pip install requests
 
-      - name: Run init script
+      - name: Onboard the repository
         env:
           GH_TOKEN: ${{ secrets.AUTOMATION_PAT }}
           REPO_NAME: ${{ github.event.client_payload.repository }}
           ORG_NAME: ${{ github.event.client_payload.organization }}
-          # Waar de reusable workflows staan (deze automation-repo). Default in
-          # het script = doel-org; expliciet zetten voor cross-org gebruik.
           AUTOMATION_ORG: ${{ vars.AUTOMATION_ORG || github.repository_owner }}
-          EVENT_TYPE: ${{ github.event.action }}
-        run: python .github/scripts/init_repo.py
+          AUTOMATION_REF: ${{ vars.AUTOMATION_REF || 'main' }}
+        run: python scripts/onboard.py --platform github
