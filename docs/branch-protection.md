@@ -100,7 +100,7 @@ zet in `.claude/settings.json` de plugin en deze permissieregels (patronen, dus 
 - **`deny`:** `gh pr merge`, `glab mr merge`, force-push, `git tag`, `gh release create`,
   `glab release create` en `gh api`/`glab api` met `-X PUT`, `-X PATCH` of `-X DELETE`.
 - **`ask`:** `git push`.
-- **Alles anders** valt onder de gewone toestemmingsvragen van Claude Code. De skill `qlik-git` (nog te
+- **Alles anders** valt onder de gewone toestemmingsvragen van Claude Code. De skill `qlik-git-workflow` (nog te
   bouwen) legt daarnaast vast dat Claude nooit naar `main` of `dev` pusht en geen branches verwijdert.
 
 De harde afdwinging blijft server-side: Claude mag niet meer dan de gebruiker zelf.

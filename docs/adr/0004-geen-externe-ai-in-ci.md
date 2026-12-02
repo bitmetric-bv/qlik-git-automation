@@ -15,7 +15,7 @@ dataverwerker. Tegelijk is goede changelogtekst wel waardevol, en de ontwikkelaa
 1. De CI gebruikt **geen** externe AI. Alles wat de CI schrijft (`CHANGELOG.md`, het Changelog-tabblad, de
    release-notes, de PR/MR-tekst van de release) is een deterministische functie van de git-toestand.
 2. **Claude schrijft lokaal** de tekst van de feature- en hotfix-PR/MR, met een sectie `## Changelog`
-   (plugin `qlik-git-workflow`, skill `qlik-git`). De CI leest die sectie alleen uit.
+   (plugin `qlik-git-workflow`, skill `qlik-git-workflow`). De CI leest die sectie alleen uit.
 3. Zonder Claude werkt het proces ook: een PR/MR zonder `## Changelog` levert de titel als changelogregel.
    Klantmedewerkers hoeven Claude dus niet te gebruiken.
 
