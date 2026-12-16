@@ -45,9 +45,9 @@ PROJECT_SETTINGS = {
 }
 
 
-def branch_rules(default_branch: str) -> list[tuple[str, int, int]]:
+def branch_rules(main_branch: str) -> list[tuple[str, int, int]]:
     """(naam, push-niveau, merge-niveau): 0 = niemand, 30 = Developer, 40 = Maintainer."""
-    return [(default_branch, 0, 40), ("dev", 30, 30), ("hotfix/*", 30, 30)]
+    return [(main_branch, 0, 40), ("dev", 30, 30), ("hotfix/*", 30, 30)]
 
 
 class OnboardGitLab(OnboardPlatform):
@@ -86,7 +86,8 @@ class OnboardGitLab(OnboardPlatform):
                 break
             for d in batch:
                 if QLIK_MARKER in (d.get("description") or ""):
-                    repos.append(Repo(str(d["id"]), d["path_with_namespace"], d.get("default_branch") or "main",
+                    branch = d.get("default_branch") or "main"
+                    repos.append(Repo(str(d["id"]), d["path_with_namespace"], branch, branch,
                                       d.get("description") or "", d.get("visibility") != "public",
                                       {"namespace_id": d["namespace"]["id"], "namespace_kind": d["namespace"]["kind"]}))
             page += 1
@@ -158,7 +159,7 @@ class OnboardGitLab(OnboardPlatform):
                       lambda: self._ok(self._http("PUT", f"/projects/{pid}", json=PROJECT_SETTINGS), 200))
 
         existing = {p["name"]: p for p in self._ok(self._http("GET", f"/projects/{pid}/protected_branches"), 200).json()}
-        for name, push, merge in branch_rules(repo.default_branch):
+        for name, push, merge in branch_rules(repo.main_branch):
             actual = existing.get(name)
             if actual and [a["access_level"] for a in actual["push_access_levels"]] == [push] \
                     and [a["access_level"] for a in actual["merge_access_levels"]] == [merge] and not actual.get("allow_force_push"):
@@ -185,6 +186,9 @@ class OnboardGitLab(OnboardPlatform):
             if legacy.status_code == 200:
                 report.finding("afwijking", f"de group-variabele {LEGACY_VARIABLE} bestaat: een brede token die in elke feature-pipeline beschikbaar is; "
                                             f"verwijder hem (de onboarding gebruikt hem alleen als projectvariabele in de automation-repo)")
+
+    def set_default_branch(self, repo: Repo, branch: str) -> None:
+        self._ok(self._http("PUT", f"/projects/{repo.id}", json={"default_branch": branch}), 200)
 
     def _protect_branch(self, pid: str, name: str, push: int, merge: int, existed: bool) -> None:
         enc = quote(name, safe="").replace("*", "%2A")

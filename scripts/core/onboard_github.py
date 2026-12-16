@@ -116,7 +116,8 @@ class OnboardGitHub(OnboardPlatform):
                     break
                 for d in batch:
                     if QLIK_MARKER in (d.get("description") or "") and not d.get("archived"):
-                        repos.append(Repo(d["full_name"], d["full_name"], d.get("default_branch") or "main",
+                        branch = d.get("default_branch") or "main"
+                        repos.append(Repo(d["full_name"], d["full_name"], branch, branch,
                                           d.get("description") or "", bool(d.get("private"))))
                 page += 1
         return repos
@@ -192,11 +193,14 @@ class OnboardGitHub(OnboardPlatform):
                           "default_workflow_permissions": perms.get("default_workflow_permissions", "read"),
                           "can_approve_pull_request_reviews": True}), 204))
 
-        default = repo.default_branch
+        default = repo.main_branch
         self._protect(repo, report, apply, default, main_protection(self.app_id))
         if self.branch_exists(repo, "dev"):
             self._protect(repo, report, apply, "dev", DEV_PROTECTION)
         self._tag_ruleset(repo, report, apply)
+
+    def set_default_branch(self, repo: Repo, branch: str) -> None:
+        self._ok(self._http("PATCH", f"/repos/{repo.id}", json={"default_branch": branch}), 200)
 
     def _protect(self, repo: Repo, report: RepoReport, apply: bool, branch: str, desired: dict) -> None:
         resp = self._http("GET", f"/repos/{repo.id}/branches/{branch}/protection")

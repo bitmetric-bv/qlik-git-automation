@@ -12,7 +12,8 @@ proces. Elke stap controleert eerst of het doel al bereikt is, dus herhalen is v
 | Onderdeel | Wat er gebeurt |
 |---|---|
 | Beheerde bestanden | callers (GitHub: vier workflows, GitLab: `.gitlab-ci.yml` met een include), PR/MR-template, `.qlik-process.json` (manifest met een hash per bestand) |
-| Eenmalig, nooit overschreven | `qlik-release.yml` |
+| Eenmalig, nooit overschreven | `qlik-release.yml` (hierin staat welke branch de hoofdbranch is) |
+| Standaardbranch | `dev`: een nieuwe MR/PR richt zich daarop, niet op de beschermde hoofdbranch |
 | Opgeruimd | `CLAUDE.md`, `.claude/qlik-conventions.md`, `.claude/settings.json` van het oude proces: verwijderd als ze onveranderd zijn, anders een melding |
 | `dev`-branch | aangemaakt vanaf `main` als hij ontbreekt; staat `main` niet in `dev`, dan komt er een afwijking in plaats van een gok |
 | Baseline-tag | `v0.0.0` op de tip van `main` als er nog geen `v*`-tag is, of de versie uit `--start-version` |

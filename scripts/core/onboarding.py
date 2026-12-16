@@ -19,7 +19,9 @@ import hashlib
 import json
 import os
 from abc import ABC, abstractmethod
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+
+import yaml
 
 MANIFEST_PATH = ".qlik-process.json"
 SETTINGS_PATH = ".claude/settings.json"
@@ -81,7 +83,8 @@ class PlanLimit(Exception):
 class Repo:
     id: str                       # GitHub: "org/repo"; GitLab: numeriek project-id
     name: str                     # leesbaar pad
-    default_branch: str
+    main_branch: str              # de hoofdbranch van het proces (uit qlik-release.yml; niet per se de standaardbranch)
+    platform_default: str = ""    # wat het platform nu als standaardbranch toont
     description: str = ""
     private: bool = True
     extra: dict = field(default_factory=dict)
@@ -183,6 +186,10 @@ class OnboardPlatform(ABC):
         """De identiteit voor MR/PR-acties (GitLab: project access token + variabele)."""
 
     @abstractmethod
+    @abstractmethod
+    def set_default_branch(self, repo: Repo, branch: str) -> None:
+        """Zet de standaardbranch van het platform (het doel van een nieuwe MR/PR)."""
+
     def upsert_issue(self, repo: Repo, title: str, body: str | None) -> None:
         """Maak of werk één issue bij; ``body=None`` sluit het."""
 
@@ -198,7 +205,7 @@ def _render(text: str, cfg: OnboardConfig, repo: Repo) -> str:
                 .replace("__AUTO_PROJECT__", cfg.automation_project)
                 .replace("__AUTO_REF__", cfg.automation_ref)
                 .replace("__DEV_BRANCH__", cfg.dev_branch)
-                .replace("__MAIN_BRANCH__", repo.default_branch))
+                .replace("__MAIN_BRANCH__", repo.main_branch))
 
 
 def _read_template(cfg: OnboardConfig, *parts: str) -> str:
@@ -233,6 +240,30 @@ def _is_ours(content: str) -> bool:
     return any(m in content for m in LEGACY_MARKERS)
 
 
+def _resolve_main_branch(platform: OnboardPlatform, repo: Repo, dev: str) -> tuple[Repo, str | None]:
+    """De hoofdbranch komt uit ``qlik-release.yml`` van de repo; die staat los van de standaardbranch.
+
+    Bij een repo die het proces nog niet kent is de standaardbranch het startpunt. Is die al ``dev`` en is er
+    geen ``qlik-release.yml``, dan valt de hoofdbranch niet te bepalen: dan raden we niet."""
+    text = platform.get_file(repo, "qlik-release.yml", repo.platform_default or repo.main_branch)
+    configured = None
+    if text:
+        try:
+            configured = (yaml.safe_load(text) or {}).get("main_branch")
+        except yaml.YAMLError:
+            return repo, "qlik-release.yml is geen geldige YAML: de hoofdbranch is niet te bepalen"
+    if configured:
+        if configured == dev:
+            return repo, f"qlik-release.yml zet main_branch op '{configured}', gelijk aan de dev-branch: corrigeer dat eerst"
+        if not platform.branch_exists(repo, configured):
+            return repo, f"qlik-release.yml zet main_branch op '{configured}', maar die branch bestaat niet"
+        return replace(repo, main_branch=configured), None
+    if repo.platform_default == dev:
+        return repo, (f"de standaardbranch is '{dev}' en er is geen qlik-release.yml: de hoofdbranch is niet te bepalen. "
+                      f"Zet main_branch in qlik-release.yml.")
+    return repo, None
+
+
 def _was_ours(path: str, content: str, manifest_hash: str | None, repo: Repo) -> bool:
     """Is dit bestand ongewijzigd zoals het proces het ooit neerzette? Dan mag het weg."""
     if manifest_hash is not None and sha256(content) == manifest_hash:
@@ -248,7 +279,12 @@ def _was_ours(path: str, content: str, manifest_hash: str | None, repo: Repo) ->
 
 def onboard_repo(platform: OnboardPlatform, repo: Repo, cfg: OnboardConfig, apply: bool = True) -> RepoReport:
     report = RepoReport(repo.name)
-    default, dev = repo.default_branch, cfg.dev_branch
+    dev = cfg.dev_branch
+    repo, problem = _resolve_main_branch(platform, repo, dev)
+    if problem:
+        report.finding("afwijking", problem)
+        return report
+    default = repo.main_branch
     msg_prefix = "chore(qlik-process):"
 
     dev_exists = platform.branch_exists(repo, dev)
@@ -333,6 +369,10 @@ def onboard_repo(platform: OnboardPlatform, repo: Repo, cfg: OnboardConfig, appl
                 report.finding("afwijking", f"{default} kon niet in {dev} worden gemerged: los het conflict handmatig op")
             elif outcome == "merged":
                 report.action(f"{default} gemerged in {dev}")
+
+    if repo.platform_default and repo.platform_default != dev and platform.branch_exists(repo, dev):
+        reconcile(report, apply, f"standaardbranch is '{repo.platform_default}' en niet '{dev}' (een nieuwe MR/PR richt zich daarop)",
+                  lambda: platform.set_default_branch(repo, dev))
 
     if not platform.has_version_tag(repo):
         change(f"baseline-tag {cfg.baseline_tag}", "aangemaakt", lambda: platform.create_tag(repo, cfg.baseline_tag, default))

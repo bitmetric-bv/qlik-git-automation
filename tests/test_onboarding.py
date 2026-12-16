@@ -32,9 +32,13 @@ class Fake(OnboardPlatform):
         self.conflict = False
         self.settings_findings = []
         self.settings_calls = []
+        self.default_branch = "main"
 
     def repo(self):
-        return Repo("o/r", "o/r", "main")
+        return Repo("o/r", "o/r", "main", self.default_branch)
+
+    def set_default_branch(self, repo, branch):
+        self.default_branch = branch
 
     def list_repos(self):
         return [self.repo()]
@@ -122,8 +126,10 @@ def test_een_al_geseede_repo_zonder_dev_krijgt_dev():
     p = Fake()
     run(p)
     del p.files["dev"]
+    p.default_branch = "main"          # een platform houdt een verwijderde branch niet als standaard
     r = run(p)
     assert "dev" in p.files and any("branch dev" in a for a in r.actions)
+    assert p.default_branch == "dev"   # en wordt daarna weer de standaard
 
 
 # ── updates ─────────────────────────────────────────────────────────────────
@@ -172,9 +178,10 @@ def test_bestanden_van_de_repo_zelf_worden_nooit_overschreven():
     p = Fake()
     run(p)
     p.files["dev"]["CLAUDE.md"] = "# Eigen tekst\n"
-    p.files["dev"]["qlik-release.yml"] = "main_branch: trunk\n"
+    p.files["dev"]["qlik-release.yml"] = "main_branch: main\n# eigen aantekening\n"
     run(p, replace(CFG, automation_ref="v2"))
-    assert p.files["dev"]["CLAUDE.md"] == "# Eigen tekst\n" and p.files["dev"]["qlik-release.yml"] == "main_branch: trunk\n"
+    assert p.files["dev"]["CLAUDE.md"] == "# Eigen tekst\n"
+    assert p.files["dev"]["qlik-release.yml"] == "main_branch: main\n# eigen aantekening\n"
 
 
 # ── check-modus ─────────────────────────────────────────────────────────────
@@ -256,6 +263,33 @@ def test_i1_afwijking_wordt_gemeld_als_main_niet_in_dev_zit():
     p.files["main"]["hotfix.json"] = "x"                       # main loopt voor op dev
     r = run(p, apply=False)
     assert any("I1" in f.message for f in r.findings)
+
+
+# ── hoofdbranch en standaardbranch ──────────────────────────────────────────
+
+def test_de_hoofdbranch_komt_uit_qlik_release_yml_en_niet_van_het_platform():
+    p = Fake()
+    run(p)                                                  # seeding; daarna is dev de standaard
+    p.files["trunk"] = dict(p.files["main"])
+    p.files["dev"]["qlik-release.yml"] = "main_branch: trunk\ndev_branch: dev\n"
+    repo, problem = ob._resolve_main_branch(p, p.repo(), "dev")
+    assert problem is None and repo.main_branch == "trunk"
+
+
+def test_zonder_qlik_release_yml_en_met_dev_als_standaard_raadt_de_onboarding_niet():
+    p = Fake()
+    p.default_branch = "dev"
+    r = run(p)
+    assert not r.clean and any("hoofdbranch is niet te bepalen" in f.message for f in r.findings)
+    assert p.writes == []                                   # niets geschreven op een gok
+
+
+def test_een_hoofdbranch_die_niet_bestaat_wordt_geweigerd():
+    p = Fake()
+    run(p)
+    p.files["dev"]["qlik-release.yml"] = "main_branch: trunk\n"
+    r = run(p)
+    assert not r.clean and any("die branch bestaat niet" in f.message for f in r.findings)
 
 
 # ── Claude-bestanden van het oude proces ────────────────────────────────────

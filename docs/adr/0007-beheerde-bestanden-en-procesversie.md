@@ -46,3 +46,18 @@ eigen `~/.claude/settings.json` van de ontwikkelaar.
 
 - Een procesupdate bereikt elke repo via de dagelijkse scan of direct bij een wijziging van `templates/**`.
 - Lokale aanpassingen van beheerde bestanden blijven zichtbaar als drift in plaats van te verdwijnen.
+
+## Standaardbranch is `dev` (2026-12-16)
+
+GitHub en GitLab stellen de standaardbranch voor als doel van een nieuwe MR/PR. Met `main` als standaard krijgt
+een ontwikkelaar dus de branch voorgesteld waar alleen de CI een release-MR naartoe mag maken. De onboarding zet
+de standaardbranch daarom op `dev`; de CI raakt dat niet, want die leest `QLIK_MAIN_BRANCH`/`QLIK_DEV_BRANCH` en
+`qlik-release.yml` en nooit de standaardbranch van het platform.
+
+Gevolg voor de onboarding: de hoofdbranch kwam uit het platform (`default_branch`) en dat kan niet meer, want dat
+veld wijst straks naar `dev`. De hoofdbranch komt nu uit `main_branch` in `qlik-release.yml`, met de
+standaardbranch als startwaarde bij een repo die het proces nog niet kent. Zijn beide onbruikbaar — de
+standaardbranch is al `dev` en er is geen `qlik-release.yml` — dan stopt de onboarding met een melding in plaats
+van te raden; hetzelfde bij een `main_branch` die niet bestaat of gelijk is aan de dev-branch. Zonder die
+ontkoppeling zou een tweede run `dev` als hoofdbranch zien en hem op push-niveau 0 zetten, waarmee de
+stempelbot zou vastlopen.
