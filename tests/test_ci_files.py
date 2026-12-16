@@ -163,6 +163,12 @@ def test_gitlab_haalt_de_volledige_historie_op_en_breekt_wachtende_pipelines_nie
     assert doc["workflow"]["auto_cancel"]["on_new_commit"] == "none"
 
 
+def test_gitlab_kloont_de_automation_repo_met_token_als_die_er_is_en_laat_hem_niet_staan():
+    steps = "\n".join(resolve(gl(), "qlik_stamp_dev")["before_script"])
+    assert "AUTOMATION_TOKEN" in steps and 'clone --depth 1 --branch "$AUTOMATION_REF" "$url"' in steps
+    assert 'remote set-url origin "$AUTOMATION_REPO"' in steps
+
+
 @pytest.mark.parametrize("name", ["qlik_stamp_dev", "qlik_stamp_hotfix", "qlik_release"])
 def test_gitlab_writer_jobs_delen_een_resource_group_en_worden_niet_onderbroken(name):
     job = resolve(gl(), name)

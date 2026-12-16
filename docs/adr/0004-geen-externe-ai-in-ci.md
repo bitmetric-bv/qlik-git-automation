@@ -24,4 +24,4 @@ dataverwerker. Tegelijk is goede changelogtekst wel waardevol, en de ontwikkelaa
 - Geen secret voor AI; een run is reproduceerbaar en idempotent.
 - De kwaliteit van de changelog hangt af van de PR/MR-tekst, niet van de CI.
 - `gemini.py`, `GEMINI_API_KEY` en de `ai`-sleutel in `qlik-release.yml` zijn verwijderd.
-- De plugin `qlik-git-workflow` bestaat nog niet; tot die er is schrijft de ontwikkelaar de sectie zelf.
+- Zonder de plugin `qlik-git-workflow` (of zonder Claude) schrijft de ontwikkelaar de sectie zelf.

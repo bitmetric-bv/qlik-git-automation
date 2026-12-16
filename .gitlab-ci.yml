@@ -37,6 +37,8 @@ stages:
 variables:
   AUTOMATION_PROJECT_PATH: "bitmetric-bv/qlik-git-automation"
   AUTOMATION_REPO: "https://gitlab.com/${AUTOMATION_PROJECT_PATH}.git"
+  # Is de automation-repo privé, zet dan op de groep de variabele AUTOMATION_TOKEN (deploy token of
+  # project access token met read_repository op die repo, masked). Bij een publieke repo leeg laten.
   AUTOMATION_REF: "main"
   QLIK_DEV_BRANCH: "dev"
   QLIK_MAIN_BRANCH: "main"
@@ -51,7 +53,10 @@ variables:
   before_script:
     - apt-get update -qq && apt-get install -y -qq git >/dev/null
     - pip install --quiet requests pyyaml
-    - git clone --depth 1 --branch "$AUTOMATION_REF" "$AUTOMATION_REPO" /tmp/automation
+    - url="$AUTOMATION_REPO"; if [ -n "$AUTOMATION_TOKEN" ]; then url="https://gitlab-ci-token:${AUTOMATION_TOKEN}@${AUTOMATION_REPO#https://}"; fi
+    - git clone --depth 1 --branch "$AUTOMATION_REF" "$url" /tmp/automation
+    # token niet laten staan in /tmp/automation/.git/config
+    - git -C /tmp/automation remote set-url origin "$AUTOMATION_REPO"
 
 # ── onboarding en eigen tests (alleen in de automation-repo zelf) ───────────────────────────────
 

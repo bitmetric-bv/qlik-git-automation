@@ -53,9 +53,9 @@ Open punten uit het plan die alleen met Gitoqlok en echte gebruikers te beantwoo
    **GitLab heeft een eigen kopie van de automation-repo nodig.** De GitLab-template (`include`) en de jobs halen de
    scripts uit een GitLab-project, niet uit GitHub: maak een kopie van `qlik-git-automation` als **publiek** project
    op GitLab (bijvoorbeeld als mirror) met de branch `feature/qlik-process-v4`, en zet `AUTOMATION_PROJECT_PATH`
-   daarop bij de onboarding. Een privé-kopie werkt nu niet: de jobs klonen de automation-repo zonder
-   authenticatie. Dat is een bekend gat voor klanten met een privé GitLab-kopie; los het op (token in de
-   clone-regel) voordat je daar uitrolt.
+   daarop bij de onboarding. Een privé-kopie kan ook: zet dan op de groep de variabele `AUTOMATION_TOKEN`
+   (alleen `read_repository` op dat project); zonder die variabele kloont de job zonder authenticatie en moet
+   het automation-project publiek zijn. De publieke route is voor de pilot de eenvoudigste.
 2. **Repo's aanmaken** met `%gitoqlok_repo%` in de beschrijving, en op GitHub een eerste commit zodat `main` bestaat
    (bijvoorbeeld een README).
 3. **Onboarding draaien** vanaf een eigen machine, voor die ene repo (geen scan van de hele org):

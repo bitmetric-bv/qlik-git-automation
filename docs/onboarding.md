@@ -76,6 +76,12 @@ variabele `GROUP_ID` (groepspad of -id). Zet in dat project (niet in de groep):
 |---|---|
 | `GITLAB_API_TOKEN` | onboarding-token (rol Maintainer, scope `api`), beschermd en alleen beschikbaar voor schedule-pipelines op `main` |
 
+Is het automation-project **privé**, zet dan op de **groep** van de Qlik-projecten de gemaskeerde variabele
+`AUTOMATION_TOKEN`: een deploy token of project access token met alleen `read_repository` op het
+automation-project. De jobs klonen de automation-repo daarmee; zonder die variabele klonen ze zonder
+authenticatie, wat alleen werkt bij een publiek automation-project. Lees-rechten volstaan: geef er geen
+schrijfscopes aan.
+
 Een bestaande **groepsvariabele** `GITLAB_API_TOKEN` is een afwijking: die staat in elk project en geeft
 elke ontwikkelaar met pipeline-rechten een brede token. De onboarding meldt hem; verwijder hem en trek de
 oude token in.
