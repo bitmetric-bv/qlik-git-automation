@@ -76,6 +76,9 @@ variabele `GROUP_ID` (groepspad of -id). Zet in dat project (niet in de groep):
 |---|---|
 | `GITLAB_API_TOKEN` | onboarding-token (rol Maintainer, scope `api`), beschermd en alleen beschikbaar voor schedule-pipelines op `main` |
 
+De onboarding vraagt op GitLab om `AUTOMATION_PROJECT_PATH`: het pad van het project met deze automation-repo.
+De jobs klonen dat project en de caller includet hetzelfde pad, dus de twee kunnen niet uit elkaar lopen.
+
 Is het automation-project **privé**, zet dan op de **groep** van de Qlik-projecten de gemaskeerde variabele
 `AUTOMATION_TOKEN`: een deploy token of project access token met alleen `read_repository` op het
 automation-project. De jobs klonen de automation-repo daarmee; zonder die variabele klonen ze zonder

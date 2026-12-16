@@ -3,6 +3,11 @@
 #
 # Vereist op het project: de CI-variabele QLIK_BOT_TOKEN (project access token, rol Developer,
 # protected + masked). De onboarding zet die, voor zover het GitLab-abonnement het toestaat.
+# De jobs klonen de automation-repo zelf; dit pad moet gelijk zijn aan dat van de include hieronder.
+variables:
+  AUTOMATION_PROJECT_PATH: '__AUTO_PROJECT__'
+  AUTOMATION_REF: '__AUTO_REF__'
+
 include:
   - project: '__AUTO_PROJECT__'
     file: '/.gitlab-ci.yml'

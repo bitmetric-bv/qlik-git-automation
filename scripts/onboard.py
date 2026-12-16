@@ -47,9 +47,14 @@ def main(argv: list[str] | None = None) -> int:
         only = f"{os.environ.get('ORG_NAME', '')}/{os.environ['REPO_NAME']}"
         os.environ.setdefault("TARGET_ORGS", os.environ.get("ORG_NAME", ""))
 
+    automation_project = os.environ.get("AUTOMATION_PROJECT_PATH", "")
+    if args.platform == "gitlab" and not automation_project:
+        ap.error("AUTOMATION_PROJECT_PATH is verplicht op GitLab: het pad van het project met deze automation-repo "
+                 "(bijvoorbeeld mijn-groep/qlik-git-automation). De jobs klonen dat project.")
+
     cfg = ob.OnboardConfig(
         automation_org=os.environ.get("AUTOMATION_ORG") or os.environ.get("TARGET_ORGS", "bitmetric-bv").split(",")[0],
-        automation_project=os.environ.get("AUTOMATION_PROJECT_PATH", "bitmetric-bv/qlik-git-automation"),
+        automation_project=automation_project,
         automation_ref=os.environ.get("AUTOMATION_REF", "main"),
         force=tuple(args.force),
     )

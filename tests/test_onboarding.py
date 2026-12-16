@@ -6,6 +6,7 @@ import sys
 from dataclasses import replace
 
 import pytest
+import yaml
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 
@@ -303,6 +304,10 @@ def test_gitlab_beheerde_bestanden_zijn_include_en_mr_template():
     assert ".gitlab-ci.yml" in files and ".gitlab/merge_request_templates/Default.md" in files
     assert "ref: v1" in files[".gitlab-ci.yml"] and "bitmetric-bv/qlik-git-automation" in files[".gitlab-ci.yml"]
     assert not [p for p in files if p.startswith(".github/")]
+    # de jobs klonen AUTOMATION_PROJECT_PATH: dat moet hetzelfde project zijn als de include
+    doc = yaml.safe_load(files[".gitlab-ci.yml"])
+    assert doc["variables"]["AUTOMATION_PROJECT_PATH"] == doc["include"][0]["project"] == CFG.automation_project
+    assert doc["variables"]["AUTOMATION_REF"] == CFG.automation_ref
 
 
 def test_plan_limit_wordt_een_waarschuwing_en_geen_fout():

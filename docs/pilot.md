@@ -51,11 +51,14 @@ Open punten uit het plan die alleen met Gitoqlok en echte gebruikers te beantwoo
 1. **Automation-versie.** De callers verwijzen naar `AUTOMATION_REF`. Gebruik tot het mergen de branch
    `feature/qlik-process-v4` (de repo is publiek, dus dat werkt cross-org). Zet dit niet op `main`.
    **GitLab heeft een eigen kopie van de automation-repo nodig.** De GitLab-template (`include`) en de jobs halen de
-   scripts uit een GitLab-project, niet uit GitHub: maak een kopie van `qlik-git-automation` als **publiek** project
-   op GitLab (bijvoorbeeld als mirror) met de branch `feature/qlik-process-v4`, en zet `AUTOMATION_PROJECT_PATH`
-   daarop bij de onboarding. Een privé-kopie kan ook: zet dan op de groep de variabele `AUTOMATION_TOKEN`
-   (alleen `read_repository` op dat project); zonder die variabele kloont de job zonder authenticatie en moet
-   het automation-project publiek zijn. De publieke route is voor de pilot de eenvoudigste.
+   scripts uit een GitLab-project, niet uit GitHub. Zet die kopie in **je eigen groep**, naast de projecten die het
+   proces gaan gebruiken, en geef bij de onboarding `AUTOMATION_PROJECT_PATH` op (verplicht op GitLab; de onboarding
+   weigert zonder). Een privé-kopie is de normale keuze: zet dan op de groep de gemaskeerde variabele
+   `AUTOMATION_TOKEN` (deploy token met alleen `read_repository` op dat project). Is de kopie publiek, dan kan
+   `AUTOMATION_TOKEN` weg en kloont de job zonder authenticatie.
+
+   Werk je voor meerdere klanten op GitLab, geef elke groep dan een **eigen kopie**: dan hangt de CI van de ene
+   klant niet aan de groep van de andere. Updates duw je per groep door (`git push` van de automation-branch).
 2. **Repo's aanmaken** met `%gitoqlok_repo%` in de beschrijving, en op GitHub een eerste commit zodat `main` bestaat
    (bijvoorbeeld een README).
 3. **Onboarding draaien** vanaf een eigen machine, voor die ene repo (geen scan van de hele org):
@@ -65,8 +68,8 @@ Open punten uit het plan die alleen met Gitoqlok en echte gebruikers te beantwoo
    AUTOMATION_REF=feature/qlik-process-v4 AUTOMATION_ORG=bitmetric-bv TARGET_ORGS=<demo-org> \
      GH_TOKEN=<token> python scripts/onboard.py --platform github --repo <demo-org>/<repo>
 
-   # GitLab (token met api-rechten)
-   AUTOMATION_REF=feature/qlik-process-v4 AUTOMATION_PROJECT_PATH=bitmetric-bv/qlik-git-automation \
+   # GitLab (token met api-rechten); AUTOMATION_PROJECT_PATH = het project met deze automation-repo
+   AUTOMATION_REF=feature/qlik-process-v4 AUTOMATION_PROJECT_PATH=<groep>/qlik-git-automation \
      GITLAB_API_TOKEN=<token> GROUP_ID=<groep> python scripts/onboard.py --platform gitlab --repo <groep>/<project>
    ```
 
