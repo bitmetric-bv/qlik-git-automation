@@ -63,7 +63,7 @@ scan is nog niet gebouwd.
 | `hotfix/*` | wildcard: push en merge Developers en Maintainers; een nieuwe `hotfix/x` is direct beschermd |
 | Tags `v*` | aanmaken: Maintainers |
 | Pipelines | `protect_merge_request_pipelines=false`; `ci_default_git_depth=0`; resource group `qlik-writer` (`oldest_first`) |
-| Token | project access token `qlik-bot` (Developer) als beschermde variabele `QLIK_BOT_TOKEN` |
+| Token | group access token `qlik-bot` (Developer) als beschermde **groeps**variabele `QLIK_BOT_TOKEN` |
 
 **Waarom `protect_merge_request_pipelines=false`.** De standaard is `true`: dan krijgt een
 MR-pipeline van `dev` of `hotfix/*` naar `main` de beschermde variabelen, dus het bot-token. De stempel

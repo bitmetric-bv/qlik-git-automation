@@ -6,9 +6,15 @@ Instellingen volgens het plan:
 - branches: main (push niemand, merge Maintainers), dev en hotfix/* (Developers en Maintainers, geen force-push)
 - tags v*: aanmaken door Maintainers
 - resource group ``qlik-writer`` met ``oldest_first``
-- bot: een project access token (rol Developer) als protected + masked variabele ``QLIK_BOT_TOKEN``
+- bot: een group access token (rol Developer) als protected + masked groepsvariabele ``QLIK_BOT_TOKEN``
 
-Een project access token vraagt op GitLab.com Premium; zonder dat is het een waarschuwing met de terugval
+Een groepstoken, niet een token per project: de bot van een project access token is alleen lid van zijn
+eigen project en kan de automation-repo dus niet lezen. ``include: project:`` wordt opgelost met de
+rechten van wie de pipeline start, dus met zo'n token faalt elke pipeline die de bot zelf start (de
+stempel op dev, de release-MR) al vóór de eerste job. De bot van een groepstoken is groepslid en leest
+de automation-repo in dezelfde groep wel.
+
+Een group access token vraagt op GitLab.com Premium; zonder dat is het een waarschuwing met de terugval
 (een servicegebruiker met een personal access token), geen fout.
 """
 
@@ -204,34 +210,63 @@ class OnboardGitLab(OnboardPlatform):
 
     # ── het bot-token ──
     def reconcile_bot(self, repo: Repo, report: RepoReport, apply: bool) -> None:
+        """Eén groepstoken voor de hele groep (zie de moduledocstring), geen token per project."""
         pid = repo.id
-        var = self._http("GET", f"/projects/{pid}/variables/{BOT_VARIABLE}")
-        if var.status_code == 200:
-            tokens = self._http("GET", f"/projects/{pid}/access_tokens")
-            if tokens.status_code == 200:
-                for t in tokens.json():
-                    if t.get("name") == BOT_NAME and t.get("active") and t.get("expires_at"):
-                        left = (datetime.date.fromisoformat(t["expires_at"]) - datetime.date.today()).days
-                        if left <= TOKEN_WARN_DAYS:
-                            report.finding("waarschuwing", f"het {BOT_NAME}-token verloopt over {left} dagen ({t['expires_at']}): vernieuw het (roteren is nog niet geautomatiseerd)")
-            if not var.json().get("protected"):
-                report.finding("afwijking", f"{BOT_VARIABLE} is niet protected: dan is hij ook in feature-pipelines beschikbaar")
+        if repo.extra.get("namespace_kind") != "group":
+            report.finding("waarschuwing", f"{repo.name} staat in een persoonlijke namespace: daar bestaat geen groepstoken. "
+                                           f"Zet {BOT_VARIABLE} handmatig (protected + masked) met een personal access token van een "
+                                           f"gebruiker die ook de automation-repo kan lezen; anders faalt elke pipeline die de bot start.")
             return
+        gid = repo.extra["namespace_id"]
 
-        def create():
-            expires = (datetime.date.today() + datetime.timedelta(days=TOKEN_VALID_DAYS)).isoformat()
-            resp = self._http("POST", f"/projects/{pid}/access_tokens", json={
-                "name": BOT_NAME, "scopes": ["api", "write_repository"], "access_level": 30, "expires_at": expires})
-            if resp.status_code in (401, 403, 404):
-                raise PlanLimit("project access tokens zijn op dit abonnement niet beschikbaar (GitLab.com vraagt Premium): "
-                                f"zet {BOT_VARIABLE} handmatig met een personal access token van een servicegebruiker (rol Developer, protected + masked)")
-            secret = self._ok(resp, 201).json()["token"]
-            body = {"key": BOT_VARIABLE, "value": secret, "protected": True, "masked": True}
-            made = self._http("POST", f"/projects/{pid}/variables", json={**body, "masked_and_hidden": True})
-            if made.status_code not in (200, 201):                      # oudere GitLab: geen "hidden"
-                self._ok(self._http("POST", f"/projects/{pid}/variables", json=body), 200, 201)
+        var = self._http("GET", f"/groups/{gid}/variables/{BOT_VARIABLE}")
+        if var.status_code != 200:
+            reconcile(report, apply, f"groepsvariabele {BOT_VARIABLE} ontbreekt (nodig voor MR-acties en pushes met pipeline)",
+                      lambda: self._create_group_bot(gid))
+            var = self._http("GET", f"/groups/{gid}/variables/{BOT_VARIABLE}")
+        if var.status_code != 200:
+            return                                                      # aanmaken lukte niet; al gemeld
 
-        reconcile(report, apply, f"{BOT_VARIABLE} ontbreekt (nodig voor MR-acties en pushes met pipeline)", create)
+        if not var.json().get("protected"):
+            report.finding("afwijking", f"de groepsvariabele {BOT_VARIABLE} is niet protected: dan is hij ook in feature-pipelines beschikbaar")
+        tokens = self._http("GET", f"/groups/{gid}/access_tokens")
+        if tokens.status_code == 200:
+            for t in tokens.json():
+                if t.get("name") == BOT_NAME and t.get("active") and t.get("expires_at"):
+                    left = (datetime.date.fromisoformat(t["expires_at"]) - datetime.date.today()).days
+                    if left <= TOKEN_WARN_DAYS:
+                        report.finding("waarschuwing", f"het {BOT_NAME}-groepstoken verloopt over {left} dagen ({t['expires_at']}): "
+                                                       f"vernieuw het (roteren is nog niet geautomatiseerd)")
+
+        # Een projectvariabele wint van de groepsvariabele. Liet een eerdere onboarding er een achter, dan
+        # zou de pipeline opnieuw met de projectbot draaien en op de include stuklopen.
+        if self._http("GET", f"/projects/{pid}/variables/{BOT_VARIABLE}").status_code == 200:
+            reconcile(report, apply, f"{BOT_VARIABLE} staat ook als projectvariabele: die wint van de groepsvariabele, "
+                                     f"en de projectbot kan de automation-repo niet lezen",
+                      lambda: self._drop_project_bot(pid))
+
+    def _create_group_bot(self, gid: str) -> None:
+        expires = (datetime.date.today() + datetime.timedelta(days=TOKEN_VALID_DAYS)).isoformat()
+        resp = self._http("POST", f"/groups/{gid}/access_tokens", json={
+            "name": BOT_NAME, "scopes": ["api", "write_repository"], "access_level": 30, "expires_at": expires})
+        if resp.status_code in (400, 401, 403, 404):                    # 400 tijdens een trial, ook als Owner
+            raise PlanLimit("group access tokens zijn hier niet beschikbaar (GitLab.com vraagt Premium, en tijdens een "
+                            "trial kan het sowieso niet): zet "
+                            f"{BOT_VARIABLE} handmatig als groepsvariabele met een personal access token van een "
+                            "servicegebruiker die lid is van de groep (rol Developer, protected + masked)")
+        secret = self._ok(resp, 201).json()["token"]
+        body = {"key": BOT_VARIABLE, "value": secret, "protected": True, "masked": True}
+        made = self._http("POST", f"/groups/{gid}/variables", json={**body, "masked_and_hidden": True})
+        if made.status_code not in (200, 201):                          # oudere GitLab: geen "hidden"
+            self._ok(self._http("POST", f"/groups/{gid}/variables", json=body), 200, 201)
+
+    def _drop_project_bot(self, pid: str) -> None:
+        self._ok(self._http("DELETE", f"/projects/{pid}/variables/{BOT_VARIABLE}"), 200, 204)
+        tokens = self._http("GET", f"/projects/{pid}/access_tokens")
+        if tokens.status_code == 200:
+            for t in tokens.json():
+                if t.get("name") == BOT_NAME and t.get("active"):
+                    self._http("DELETE", f"/projects/{pid}/access_tokens/{t['id']}")
 
     # ── issues ──
     def upsert_issue(self, repo: Repo, title: str, body: str | None) -> None:

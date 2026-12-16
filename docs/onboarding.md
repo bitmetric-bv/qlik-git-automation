@@ -19,7 +19,7 @@ proces. Elke stap controleert eerst of het doel al bereikt is, dus herhalen is v
 | Baseline-tag | `v0.0.0` op de tip van `main` als er nog geen `v*`-tag is, of de versie uit `--start-version` |
 | Merge-instellingen | alleen merge-commits met PR/MR-titel en -beschrijving; squash en rebase uit |
 | Bescherming | zie [branch-protection.md](branch-protection.md) |
-| GitLab-token | project access token (rol Developer) als beschermde, gemaskeerde variabele `QLIK_BOT_TOKEN` |
+| GitLab-token | group access token (rol Developer) als beschermde, gemaskeerde **groeps**variabele `QLIK_BOT_TOKEN` |
 | Drift | één issue per repo met de afwijkingen; het issue wordt bijgewerkt of gesloten |
 
 Updates van het proces gaan naar `dev` met een commit `chore(qlik-process):`, niet naar het beschermde
@@ -91,16 +91,41 @@ Een bestaande **groepsvariabele** `GITLAB_API_TOKEN` is een afwijking: die staat
 elke ontwikkelaar met pipeline-rechten een brede token. De onboarding meldt hem; verwijder hem en trek de
 oude token in.
 
-Per project maakt de onboarding een project access token `qlik-bot` (rol Developer, scopes `api` en
-`write_repository`, 12 maanden) en zet hem als beschermde, gemaskeerde variabele `QLIK_BOT_TOKEN`. Dat
-token is nodig voor het aanmaken van de release-MR en voor pushes die een pipeline starten. De rol
-Developer is bewust het maximum: een Developer die naar `dev` of `hotfix/*` mag pushen kan het token via
-`.gitlab-ci.yml` toch lezen.
+Per groep maakt de onboarding één group access token `qlik-bot` (rol Developer, scopes `api` en
+`write_repository`, 12 maanden) en zet hem als beschermde, gemaskeerde **groepsvariabele**
+`QLIK_BOT_TOKEN`. Dat token is nodig voor het aanmaken van de release-MR en voor pushes die een pipeline
+starten. De rol Developer is bewust het maximum: een Developer die naar `dev` of `hotfix/*` mag pushen
+kan het token via `.gitlab-ci.yml` toch lezen.
 
-Lukt het aanmaken niet (sommige abonnementen of namespaces staan project access tokens niet toe, het
-antwoord is dan 401, 403 of 404), dan meldt de onboarding dat en is de terugval een **servicegebruiker**
-met een personal access token (rol Developer), door een beheerder als `QLIK_BOT_TOKEN` gezet. Het token
-verloopt na 12 maanden; de onboarding waarschuwt daarvoor maar roteert niet zelf.
+**Waarom een groepstoken en geen token per project.** De `include: project:` in de caller wordt opgelost
+met de rechten van de gebruiker die de pipeline start, niet met de job-token. De bot van een project
+access token is alleen lid van zijn eigen project ("cannot be added directly to any other groups or
+projects") en kan de automation-repo dus niet lezen. Elke pipeline die de bot zelf start — de stempel op
+`dev`, de release-MR, de sync na een release — faalt dan al vóór de eerste job met *Project … not found
+or access denied*. De bot van een groepstoken is lid van de groep en leest de automation-kopie in die
+groep wel. De automation-kopie moet daarom in dezelfde groep staan als de Qlik-repo's.
+
+Stond er van een eerdere onboarding nog een `QLIK_BOT_TOKEN` als **project**variabele, dan ruimt de
+onboarding die op: een projectvariabele wint van de groepsvariabele, en het bijbehorende `qlik-bot`-token
+van het project wordt ingetrokken.
+
+**Welke identiteit kan wat.** De keuze wordt beperkt door het abonnement:
+
+| Identiteit | Abonnement | Leest de automation-repo (`include`) | Pusht + MR-acties |
+|---|---|---|---|
+| project access token | Premium/Ultimate (tijdens een trial: maximaal één) | nee | ja |
+| group access token | Premium/Ultimate, **niet tijdens een trial** | ja | ja |
+| personal access token van een servicegebruiker in de groep | elk abonnement, ook Free | ja | ja |
+
+Een personal access token van een servicegebruiker werkt dus altijd en is de terugval wanneer een
+groepstoken niet kan. Geef die gebruiker de rol Developer op de groep; dan leest hij de automation-kopie
+en mag hij naar `dev` en `hotfix/*` pushen, maar niet naar `main`.
+
+Lukt het aanmaken niet (sommige abonnementen staan group access tokens niet toe, het antwoord is dan 400,
+401, 403 of 404; tijdens een trial kan het nooit, en in een persoonlijke namespace bestaan ze niet), dan meldt de onboarding dat en is de terugval
+een **servicegebruiker** met een personal access token (rol Developer op de groep, en leesrechten op de
+automation-repo), door een beheerder als `QLIK_BOT_TOKEN` gezet. Het token verloopt na 12 maanden; de
+onboarding waarschuwt daarvoor maar roteert niet zelf.
 
 ## Beginnen bij de versie die de app al heeft
 

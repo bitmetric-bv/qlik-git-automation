@@ -9,10 +9,15 @@
 #
 # Twee identiteiten (plan B.7):
 #   CI_JOB_TOKEN     lezen, releases (de Releases API maakt de tag mee aan) en deployments.
-#   QLIK_BOT_TOKEN   project access token, rol Developer, als protected + masked projectvariabele.
+#   QLIK_BOT_TOKEN   group access token, rol Developer, als protected + masked GROEPSvariabele.
 #                    Nodig voor MR-acties en pushes met pipeline. Alleen beschikbaar op beschermde
 #                    branches (dev, hotfix/*, main); de MR-pipelines krijgen het bewust niet
 #                    (projectinstelling protect_merge_request_pipelines = false).
+#                    Een groepstoken, geen token per project: `include: project:` hierboven wordt
+#                    opgelost met de rechten van wie de pipeline start, en de bot van een project
+#                    access token is alleen lid van zijn eigen project. Die kan de automation-repo
+#                    dus niet lezen, waardoor elke pipeline die de bot zelf start (de stempel op dev,
+#                    de release-MR) al vóór de eerste job faalt. Een groepsbot is wel groepslid.
 #
 # Aanpasbaar via CI-variabelen op het project: QLIK_DEV_BRANCH, QLIK_MAIN_BRANCH, AUTOMATION_REF.
 # Zet daarnaast in de config (qlik-release.yml) dezelfde branchnamen als je afwijkt van dev/main.

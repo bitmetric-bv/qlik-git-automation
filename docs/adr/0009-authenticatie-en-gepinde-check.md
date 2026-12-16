@@ -27,10 +27,13 @@ maken zijn. Alle punten hieronder zijn in een sandbox gemeten, tenzij anders ver
 - `CI_JOB_TOKEN` voor lezen, de Releases API (maakt tag en release), deployments en pushen naar beschermde
   branches (met `ci_push_repository_for_job_token_allowed`). Het kan geen MR aanmaken en een push ermee
   start geen pipeline, waardoor een MR zonder bruikbare check blijft staan.
-- Voor MR-acties en pushes die een pipeline starten: een **project access token per project** (rol
-  Developer, scopes `api` en `write_repository`, 12 maanden) als beschermde, gemaskeerde variabele
-  `QLIK_BOT_TOKEN`. Valt het aanmaken af (tier, namespace), dan een servicegebruiker met een personal access
-  token. Het onboarding-token (Maintainer) staat alleen in het automation-project en is alleen beschikbaar
+- Voor MR-acties en pushes die een pipeline starten: één **group access token per groep** (rol
+  Developer, scopes `api` en `write_repository`, 12 maanden) als beschermde, gemaskeerde *groeps*variabele
+  `QLIK_BOT_TOKEN`. Niet een token per project: `include: project:` wordt opgelost met de rechten van wie de
+  pipeline start, en een projectbot is alleen lid van zijn eigen project — die kan de automation-repo niet
+  lezen, waardoor elke door de bot gestarte pipeline vóór de eerste job faalt (gemeten op
+  `NL_Victor_Revenue-Master`, 16-12-2026). Valt het aanmaken af (tier, persoonlijke namespace), dan een
+  servicegebruiker met een personal access token. Het onboarding-token (Maintainer) staat alleen in het automation-project en is alleen beschikbaar
   voor schedule-pipelines op `main`.
 - De stempel draait als branch-pipeline, nooit als MR-pipeline; `protect_merge_request_pipelines` staat uit,
   zodat MR-pipelines het token niet krijgen.

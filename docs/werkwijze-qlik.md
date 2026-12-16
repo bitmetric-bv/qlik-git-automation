@@ -119,6 +119,7 @@ met "merge main in de hotfixbranch". Een hotfix op een oudere release wordt niet
 | release-guard: tag bestaat al op een andere commit | iemand claimde het versienummer; een beheerder verwijdert de tag, daarna de job opnieuw starten |
 | sync-conflict buiten gegenereerde bestanden | de release is al klaar (tag en release staan), alleen de sync naar `dev` faalde. De CI zet een PR/MR `sync/<tag> → dev` klaar met de conflicterende bestanden in de beschrijving. Los het conflict op (in de UI of door `dev` in die branch te mergen; voor `CHANGELOG.md` en het Changelog-tabblad kies je de inhoud uit `main`) en merge met een merge-commit. De stempel op `dev` draait daarna vanzelf. Is het al op een andere manier opgelost, sluit de PR/MR dan |
 | stempel rood: hotfix bevat `feat` of breaking | haal die regel weg; een hotfix is alleen een fix |
-| `QLIK_BOT_TOKEN` ontbreekt (GitLab) | de onboarding kon het token niet aanmaken; vraag een beheerder een servicegebruiker te koppelen |
+| `QLIK_BOT_TOKEN` ontbreekt (GitLab) | de onboarding kon het groepstoken niet aanmaken; vraag een beheerder een servicegebruiker te koppelen (rol Developer op de groep, met leesrechten op de automation-repo) |
+| pipeline faalt direct, zonder jobs, met *Project … not found or access denied* | de pipeline is gestart door een identiteit die de automation-repo niet mag lezen. Controleer of `QLIK_BOT_TOKEN` een **groeps**variabele is en niet per project is overschreven |
 
 Een job opnieuw starten is veilig: elke stap controleert eerst of het doel al bereikt is.

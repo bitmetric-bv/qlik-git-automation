@@ -340,27 +340,30 @@ def test_gitlab_tagbescherming_resource_group_en_legacy_group_variabele(http):
     assert legacy and legacy[0].level == "afwijking"                                 # niet automatisch te herstellen
 
 
-def test_gitlab_bot_token_wordt_aangemaakt_en_als_protected_masked_variabele_gezet(http):
-    http.on("GET", "/variables/QLIK_BOT_TOKEN", 404, {})
-    http.on("POST", "/access_tokens", 201, {"token": "glpat-nieuw"})
-    http.on("POST", "/variables", 201, {})
+def test_gitlab_bot_token_wordt_als_groepstoken_aangemaakt_en_als_protected_masked_groepsvariabele_gezet(http):
+    http.on("GET", "/groups/7/variables/QLIK_BOT_TOKEN", 404, {}).then(200, {"protected": True})
+    http.on("POST", "/groups/7/access_tokens", 201, {"token": "glpat-nieuw"})
+    http.on("POST", "/groups/7/variables", 201, {})
+    http.on("GET", "/groups/7/access_tokens", 200, [])
+    http.on("GET", "/projects/42/variables/QLIK_BOT_TOKEN", 404, {})
     r = rep()
     gl().reconcile_bot(GL, r, apply=True)
-    tok = http.sent("POST", "/access_tokens")[0]["json"]
+    tok = http.sent("POST", "/groups/7/access_tokens")[0]["json"]
     assert tok["name"] == "qlik-bot" and tok["scopes"] == ["api", "write_repository"] and tok["access_level"] == 30
     assert datetime.date.fromisoformat(tok["expires_at"]) > datetime.date.today() + datetime.timedelta(days=300)
-    var = http.sent("POST", "/variables")[0]["json"]
+    var = http.sent("POST", "/groups/7/variables")[0]["json"]
     assert var["key"] == "QLIK_BOT_TOKEN" and var["protected"] is True and var["masked"] is True and var["masked_and_hidden"] is True
+    assert not http.sent("POST", "/projects/42/access_tokens")                       # nooit een token per project
     assert r.findings == []
 
 
 def test_gitlab_bot_token_op_een_tier_zonder_access_tokens_is_een_waarschuwing_met_de_terugval(http):
-    http.on("GET", "/variables/QLIK_BOT_TOKEN", 404, {})
-    http.on("POST", "/access_tokens", 403, {"message": "403 Forbidden"})
+    http.on("GET", "/groups/7/variables/QLIK_BOT_TOKEN", 404, {})
+    http.on("POST", "/groups/7/access_tokens", 403, {"message": "403 Forbidden"})
     r = rep()
     gl().reconcile_bot(GL, r, apply=True)
     assert r.findings[0].level == "waarschuwing" and "servicegebruiker" in r.findings[0].message
-    assert not http.sent("POST", "/variables")
+    assert not http.sent("POST", "/groups/7/variables")
     r = rep()
     gl().reconcile_bot(GL, r, apply=False)
     assert r.findings[0].level == "afwijking" and "ontbreekt" in r.findings[0].message
@@ -368,13 +371,40 @@ def test_gitlab_bot_token_op_een_tier_zonder_access_tokens_is_een_waarschuwing_m
 
 def test_gitlab_bot_variabele_moet_protected_zijn_en_een_verlopend_token_geeft_een_waarschuwing(http):
     soon = (datetime.date.today() + datetime.timedelta(days=10)).isoformat()
-    http.on("GET", "/variables/QLIK_BOT_TOKEN", 200, {"protected": False})
-    http.on("GET", "/access_tokens", 200, [{"name": "qlik-bot", "active": True, "expires_at": soon}])
+    http.on("GET", "/groups/7/variables/QLIK_BOT_TOKEN", 200, {"protected": False})
+    http.on("GET", "/groups/7/access_tokens", 200, [{"name": "qlik-bot", "active": True, "expires_at": soon}])
+    http.on("GET", "/projects/42/variables/QLIK_BOT_TOKEN", 404, {})
     r = rep()
     gl().reconcile_bot(GL, r, apply=True)
     msgs = levels(r)
     assert any(l == "afwijking" and "niet protected" in m for l, m in msgs)
     assert any(l == "waarschuwing" and "verloopt over" in m for l, m in msgs)
+
+
+def test_gitlab_een_projectvariabele_wint_van_de_groepsvariabele_en_wordt_opgeruimd(http):
+    http.on("GET", "/groups/7/variables/QLIK_BOT_TOKEN", 200, {"protected": True})
+    http.on("GET", "/groups/7/access_tokens", 200, [])
+    http.on("GET", "/projects/42/variables/QLIK_BOT_TOKEN", 200, {"protected": True})
+    http.on("DELETE", "/projects/42/variables/QLIK_BOT_TOKEN", 204, {})
+    http.on("GET", "/projects/42/access_tokens", 200, [{"id": 9, "name": "qlik-bot", "active": True}])
+    http.on("DELETE", "/projects/42/access_tokens/9", 204, {})
+    r = rep()
+    gl().reconcile_bot(GL, r, apply=False)
+    assert r.findings[0].level == "afwijking" and "wint van de groepsvariabele" in r.findings[0].message
+    assert not http.sent("DELETE", "/projects/42/variables/QLIK_BOT_TOKEN")          # --check wijzigt niets
+    r = rep()
+    gl().reconcile_bot(GL, r, apply=True)
+    assert http.sent("DELETE", "/projects/42/variables/QLIK_BOT_TOKEN")
+    assert http.sent("DELETE", "/projects/42/access_tokens/9")                       # het losse projecttoken ook weg
+    assert [f.level for f in r.findings] == []
+
+
+def test_gitlab_een_persoonlijke_namespace_kent_geen_groepstoken_en_geeft_een_waarschuwing(http):
+    solo = Repo("42", "iemand/proj", "main", extra={"namespace_id": 7, "namespace_kind": "user"})
+    r = rep()
+    gl().reconcile_bot(solo, r, apply=True)
+    assert r.findings[0].level == "waarschuwing" and "persoonlijke namespace" in r.findings[0].message
+    assert http.calls == []
 
 
 def test_gitlab_issue_en_oauth_header(http):

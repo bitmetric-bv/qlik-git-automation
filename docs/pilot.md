@@ -76,7 +76,7 @@ Open punten uit het plan die alleen met Gitoqlok en echte gebruikers te beantwoo
    Zet tokens niet in een commando dat je deelt of bewaart. Draai daarna `--check`: het moet schoon zijn
    (waarschuwingen over niet af te dwingen instellingen zijn alleen toegestaan als je dat bewust accepteert).
 4. **Controleer de uitkomst** in de repo: de beheerde bestanden, `dev`, tag `v0.0.0`, de beschermde branches en op
-   GitLab de variabele `QLIK_BOT_TOKEN`.
+   GitLab de groepsvariabele `QLIK_BOT_TOKEN`.
 5. **Gitoqlok koppelen:** de release-app aan `main`, de integratie-app aan `dev`, en voor A en B een werkkopie
    (*Duplicate App*) aan een eigen `feature/<naam>`-branch. Zet *Sort elements on sheet* aan en test daarna Q1 met
    *Do not commit full loadScript.qvs* aan en uit.
@@ -138,6 +138,6 @@ op `v1` zetten en de pluginversie naar `1.0.0`.
 ## Opruimen of terugdraaien
 
 De demo-repo's bevatten alleen neppe inhoud en mogen daarna weg. Het proces zet niets buiten de repo, behalve op
-GitLab een project access token en een variabele in dat project; die verdwijnen met het project. Wil je het
-proces in één repo uitzetten, verwijder dan de beheerde bestanden uit `.qlik-process.json` en de variabele
-`QLIK_BOT_TOKEN`.
+GitLab geen projecttoken meer: `QLIK_BOT_TOKEN` staat op de groep en bedient alle repo's. Wil je het proces
+in één repo uitzetten, verwijder dan de beheerde bestanden uit `.qlik-process.json`; de groepsvariabele laat
+je staan zolang andere repo's het proces nog gebruiken.
