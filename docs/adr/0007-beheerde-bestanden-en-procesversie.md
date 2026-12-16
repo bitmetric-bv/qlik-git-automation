@@ -21,9 +21,18 @@ te overschrijven.
 
 | Bestand | Eigenaar | Bij update |
 |---|---|---|
-| callers, PR/MR-template, `.claude/qlik-conventions.md` | centraal | overschrijven als onveranderd |
-| `.claude/settings.json` | repo | alleen de beheerde sleutels samenvoegen; een afwijking melden |
-| `qlik-release.yml`, stub `CLAUDE.md` | repo | nooit overschrijven |
+| callers, PR/MR-template | centraal | overschrijven als onveranderd |
+| `qlik-release.yml` | repo | nooit overschrijven |
+
+Besluit 2026-12-16: het proces zet **geen Claude-bestanden** meer in een Qlik-repo. `CLAUDE.md`,
+`.claude/qlik-conventions.md` en `.claude/settings.json` zijn eruit; de conventies horen in de skill
+`qlik-git-workflow`, die de repo al herkent aan `.qlik-process.json`. Proceskennis staat zo op één plek in
+plaats van gekopieerd in elke repo. Staan die bestanden er nog en zijn ze onveranderd, dan verwijdert de
+onboarding ze; zijn ze lokaal aangepast, dan blijven ze staan met een melding.
+
+Wat daarmee vervalt: de deny-lijst in `.claude/settings.json` (`git push --force`, `git tag`, `gh pr merge`
+en dergelijke). Een skill kan instrueren maar niets afdwingen. Wil je die rem houden, zet hem dan in de
+eigen `~/.claude/settings.json` van de ontwikkelaar.
 | `CHANGELOG.md`, het Changelog-tabblad | CI (stempel) | alleen de stempel |
 
 - Updates gaan als `chore(qlik-process):`-commit naar `dev`, niet naar het beschermde `main`. Alleen de eerste

@@ -8,7 +8,7 @@ De kern doet wat voor beide platforms gelijk is: beheerde bestanden met een mani
 ``onboard_github.py`` en ``onboard_gitlab.py``.
 
 Beheerde bestanden (centraal) worden alleen overschreven als ze ongewijzigd zijn t.o.v. het manifest; een lokale
-aanpassing wordt gemeld en nooit stil overschreven. Bestanden van de repo zelf (``qlik-release.yml``, ``CLAUDE.md``)
+aanpassing wordt gemeld en nooit stil overschreven. Bestanden van de repo zelf (``qlik-release.yml``)
 worden alleen aangemaakt. Updates gaan naar ``dev`` (niet naar de beschermde hoofdbranch); alleen de eerste seeding
 schrijft naar de hoofdbranch, vóór de protection wordt gezet.
 """
@@ -41,7 +41,11 @@ GITHUB_LEGACY_WORKFLOWS = (
     ".github/workflows/release.yml",
 )
 
-CLAUDE_MD_STUB = """\
+# Het proces zette deze bestanden vroeger in elke Qlik-repo; ze horen nu in de skill qlik-git-workflow.
+# De inhoud staat hier alleen nog om te herkennen dat een bestand van ons is en dus weg mag.
+CLAUDE_FILES = (".claude/qlik-conventions.md", SETTINGS_PATH, "CLAUDE.md")
+
+LEGACY_CLAUDE_MD = """\
 # {name}
 
 @.claude/qlik-conventions.md
@@ -51,8 +55,7 @@ CLAUDE_MD_STUB = """\
 <!-- App-specifiek: doel, upstream/downstream repo's, dev- en prd-app (space + app-ID). -->
 """
 
-# Beheerde sleutels in .claude/settings.json (de rest van het bestand is van de repo).
-MANAGED_SETTINGS = {
+LEGACY_SETTINGS = {
     "extraKnownMarketplaces": {
         "bitmetric-plugins": {"source": {"source": "github", "repo": "bitmetric-bv/bitmetric-claude-marketplace"}},
     },
@@ -121,13 +124,16 @@ def reconcile(report: RepoReport, apply: bool, message: str, fix) -> None:
         report.finding("afwijking", f"{message}: kon niet worden gecorrigeerd ({exc})")
 
 
+DEFAULT_BASELINE_TAG = "v0.0.0"
+
+
 @dataclass
 class OnboardConfig:
     automation_org: str = "bitmetric-bv"
     automation_project: str = "bitmetric-bv/qlik-git-automation"
     automation_ref: str = "main"
     dev_branch: str = "dev"
-    baseline_tag: str = "v0.0.0"
+    baseline_tag: str = DEFAULT_BASELINE_TAG
     templates_dir: str = TEMPLATES
     force: tuple[str, ...] = ()
 
@@ -202,7 +208,7 @@ def _read_template(cfg: OnboardConfig, *parts: str) -> str:
 
 def managed_files(platform: str, cfg: OnboardConfig, repo: Repo) -> dict[str, str]:
     """Centraal beheerde bestanden voor dit platform (pad -> inhoud)."""
-    files = {".claude/qlik-conventions.md": _read_template(cfg, "qlik-conventions.md")}
+    files: dict[str, str] = {}
     if platform == "github":
         callers = os.path.join(cfg.templates_dir, "callers", "github")
         for name in sorted(os.listdir(callers)):
@@ -218,41 +224,26 @@ def create_only_files(cfg: OnboardConfig, repo: Repo) -> dict[str, str]:
     """Bestanden van de repo zelf: alleen aanmaken, nooit overschrijven."""
     return {
         "qlik-release.yml": _render(_read_template(cfg, "qlik-release.yml"), cfg, repo),
-        "CLAUDE.md": CLAUDE_MD_STUB.format(name=repo.name.split("/")[-1]),
     }
-
-
-def merge_settings(current: str | None, managed: dict | None = None) -> tuple[str, list[str]]:
-    """Voeg de beheerde sleutels samen met ``.claude/settings.json`` van de repo.
-
-    Ontbrekende beheerde sleutels worden toegevoegd; permissielijsten worden aangevuld. Een sleutel die de repo zelf
-    anders heeft ingesteld blijft staan en wordt gemeld. Geeft (nieuwe tekst, conflicten)."""
-    managed = managed or MANAGED_SETTINGS
-    try:
-        doc = json.loads(current) if current and current.strip() else {}
-    except json.JSONDecodeError:
-        return current or "", [f"{SETTINGS_PATH} is geen geldige JSON: niet aangepast"]
-    conflicts: list[str] = []
-    for top in ("extraKnownMarketplaces", "enabledPlugins"):
-        target = doc.setdefault(top, {})
-        for key, value in managed[top].items():
-            if key not in target:
-                target[key] = value
-            elif target[key] != value:
-                conflicts.append(f"{SETTINGS_PATH}: {top}.{key} wijkt af van de beheerde waarde (niet overschreven)")
-    perms = doc.setdefault("permissions", {})
-    for kind in ("deny", "ask"):
-        existing = perms.setdefault(kind, [])
-        for pattern in managed["permissions"][kind]:
-            if pattern not in existing:
-                existing.append(pattern)
-    return json.dumps(doc, indent=2, ensure_ascii=False) + "\n", conflicts
 
 
 # ── één repo onboarden ──────────────────────────────────────────────────────
 
 def _is_ours(content: str) -> bool:
     return any(m in content for m in LEGACY_MARKERS)
+
+
+def _was_ours(path: str, content: str, manifest_hash: str | None, repo: Repo) -> bool:
+    """Is dit bestand ongewijzigd zoals het proces het ooit neerzette? Dan mag het weg."""
+    if manifest_hash is not None and sha256(content) == manifest_hash:
+        return True
+    if _is_ours(content):
+        return True
+    if path == "CLAUDE.md":
+        return content == LEGACY_CLAUDE_MD.format(name=repo.name.split("/")[-1])
+    if path == SETTINGS_PATH:
+        return _semantic(content) == LEGACY_SETTINGS
+    return False
 
 
 def onboard_repo(platform: OnboardPlatform, repo: Repo, cfg: OnboardConfig, apply: bool = True) -> RepoReport:
@@ -305,12 +296,18 @@ def onboard_repo(platform: OnboardPlatform, repo: Repo, cfg: OnboardConfig, appl
         if platform.get_file(repo, path, target) is None:
             write(path, desired, "aangemaakt")
 
-    current = platform.get_file(repo, SETTINGS_PATH, target)
-    merged, conflicts = merge_settings(current)
-    for c in conflicts:
-        report.finding("afwijking", c)
-    if current is None or _semantic(merged) != _semantic(current):
-        write(SETTINGS_PATH, merged, "aangemaakt" if current is None else "bijgewerkt")
+    for path in CLAUDE_FILES:                   # beheerd door de skill qlik-git-workflow, niet meer door de repo
+        current = platform.get_file(repo, path, target)
+        if current is None:
+            continue
+        if _was_ours(path, current, manifest.get("files", {}).get(path), repo):
+            change(path, "verwijderd", lambda p=path: platform.delete_file(
+                repo, p, target, f"{msg_prefix} {p} verwijderd (hoort in de skill qlik-git-workflow)"))
+            new_hashes.pop(path, None)
+        else:
+            report.finding("afwijking", f"{path} is lokaal gewijzigd en blijft staan: het proces beheert dit bestand "
+                                        f"niet meer (de inhoud zit in de skill qlik-git-workflow); verwijder het zelf "
+                                        f"als je het niet gebruikt")
 
     if platform.name == "github":                       # het oude proces: dubbele workflows voorkomen
         for path in GITHUB_LEGACY_WORKFLOWS:
@@ -339,6 +336,8 @@ def onboard_repo(platform: OnboardPlatform, repo: Repo, cfg: OnboardConfig, appl
 
     if not platform.has_version_tag(repo):
         change(f"baseline-tag {cfg.baseline_tag}", "aangemaakt", lambda: platform.create_tag(repo, cfg.baseline_tag, default))
+    elif cfg.baseline_tag != DEFAULT_BASELINE_TAG:
+        report.finding("info", f"startversie {cfg.baseline_tag} genegeerd: deze repo heeft al een versietag")
 
     platform.reconcile_settings(repo, report, apply)
     platform.reconcile_bot(repo, report, apply)

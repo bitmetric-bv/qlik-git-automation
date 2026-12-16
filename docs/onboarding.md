@@ -11,10 +11,11 @@ proces. Elke stap controleert eerst of het doel al bereikt is, dus herhalen is v
 
 | Onderdeel | Wat er gebeurt |
 |---|---|
-| Beheerde bestanden | callers (GitHub: vier workflows, GitLab: `.gitlab-ci.yml` met een include), PR/MR-template, `.claude/qlik-conventions.md`, `.claude/settings.json` (alleen de beheerde sleutels), `.qlik-process.json` (manifest met een hash per bestand) |
-| Eenmalig, nooit overschreven | `qlik-release.yml`, de stub `CLAUDE.md` |
+| Beheerde bestanden | callers (GitHub: vier workflows, GitLab: `.gitlab-ci.yml` met een include), PR/MR-template, `.qlik-process.json` (manifest met een hash per bestand) |
+| Eenmalig, nooit overschreven | `qlik-release.yml` |
+| Opgeruimd | `CLAUDE.md`, `.claude/qlik-conventions.md`, `.claude/settings.json` van het oude proces: verwijderd als ze onveranderd zijn, anders een melding |
 | `dev`-branch | aangemaakt vanaf `main` als hij ontbreekt; staat `main` niet in `dev`, dan komt er een afwijking in plaats van een gok |
-| Baseline-tag | `v0.0.0` op de tip van `main` als er nog geen `v*`-tag is |
+| Baseline-tag | `v0.0.0` op de tip van `main` als er nog geen `v*`-tag is, of de versie uit `--start-version` |
 | Merge-instellingen | alleen merge-commits met PR/MR-titel en -beschrijving; squash en rebase uit |
 | Bescherming | zie [branch-protection.md](branch-protection.md) |
 | GitLab-token | project access token (rol Developer) als beschermde, gemaskeerde variabele `QLIK_BOT_TOKEN` |
@@ -99,6 +100,22 @@ Lukt het aanmaken niet (sommige abonnementen of namespaces staan project access 
 antwoord is dan 401, 403 of 404), dan meldt de onboarding dat en is de terugval een **servicegebruiker**
 met een personal access token (rol Developer), door een beheerder als `QLIK_BOT_TOKEN` gezet. Het token
 verloopt na 12 maanden; de onboarding waarschuwt daarvoor maar roteert niet zelf.
+
+## Beginnen bij de versie die de app al heeft
+
+Staat de Qlik-app al op bijvoorbeeld 3.2.1, dan is `v0.0.0` als startpunt verwarrend: de eerstvolgende release
+zou `v0.0.1` worden terwijl de app 3.2.2 hoort te worden. Geef daarom de beginversie mee:
+
+```bash
+python scripts/onboard.py --platform gitlab --repo <groep>/<project> --start-version v3.2.1
+```
+
+- Alleen samen met `--repo`: één versie slaat nergens op bij een scan over meerdere repo's.
+- Alleen als de repo nog **geen** `v*`-tag heeft. Heeft hij die wel, dan blijft die leidend en meldt de
+  onboarding dat de opgegeven startversie is genegeerd.
+- Het formaat is `vX.Y.Z`; de `v` mag je weglaten. Een Qlik-appversie als `2024.3` of `1.2` past niet in het
+  schema van [ADR-0006](adr/0006-versienummers-rolling-digit.md) — kies dan zelf het dichtstbijzijnde drietal.
+- De eerstvolgende release telt één op vanaf deze tag: `v3.2.1` wordt `v3.2.2`.
 
 ## Per nieuwe repo
 

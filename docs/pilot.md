@@ -22,7 +22,7 @@ Open punten uit het plan die alleen met Gitoqlok en echte gebruikers te beantwoo
 
 | # | Vraag | Waar vastleggen |
 |---|---|---|
-| Q1 | Welk bestand leest Gitoqlok-*Update*: de sectiebestanden of `loadScript.qvs`? Mag `loadScript.qvs` uit? | `qlik-conventions.md`, ADR |
+| Q1 | Welk bestand leest Gitoqlok-*Update*: de sectiebestanden of `loadScript.qvs`? Mag `loadScript.qvs` uit? | `references/qlik-conventies.md` in de skill, ADR |
 | Q2 | Accepteert *Update* een met de hand opgeloste sheet-JSON? | `werkwijze-qlik.md` |
 | Q3 | Laat Gitoqlok een branch `hotfix/<naam>` toe en wat doet *To existing branch* met de inhoud van de app? | `werkwijze-qlik.md` |
 | Q4 | Werkkopie: langlevend per ontwikkelaar of per feature? | `werkwijze-qlik.md` |

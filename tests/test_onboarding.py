@@ -96,8 +96,8 @@ def test_eerste_seeding_schrijft_naar_main_en_dev_krijgt_het_mee_zonder_cherry_p
     p = Fake(with_dev=False)
     r = run(p)
     assert r.clean and "v0.0.0" in p.tags
-    assert {STAMP, TEMPLATE, MANIFEST_PATH, SETTINGS_PATH, "qlik-release.yml", "CLAUDE.md",
-            ".claude/qlik-conventions.md"} <= set(p.files["main"])
+    assert {STAMP, TEMPLATE, MANIFEST_PATH, "qlik-release.yml"} <= set(p.files["main"])
+    assert not [f for f in p.files["main"] if f == "CLAUDE.md" or f.startswith(".claude/")]   # die horen in de skill
     assert p.files["dev"] == p.files["main"]                                       # dev is een kopie van main (I1)
     assert all(branch in ("main", "+branch") for branch, _ in p.writes)           # alleen naar main, dev is aangemaakt
 
@@ -230,6 +230,19 @@ def test_baseline_tag_alleen_zonder_bestaande_versietags():
     assert p.tags == {"v1.2.3"}
 
 
+def test_eigen_startversie_wordt_de_baseline_tag():
+    p = Fake()
+    run(p, replace(CFG, baseline_tag="v3.2.1"))
+    assert p.tags == {"v3.2.1"}
+
+
+def test_eigen_startversie_overschrijft_geen_bestaande_versietag_en_wordt_gemeld():
+    p = Fake(tags={"v1.2.3"})
+    r = run(p, replace(CFG, baseline_tag="v3.2.1"))
+    assert p.tags == {"v1.2.3"}
+    assert any("startversie v3.2.1 genegeerd" in f.message for f in r.findings)
+
+
 def test_een_merge_conflict_van_main_in_dev_wordt_gemeld_en_niet_verzwegen():
     p = Fake()
     p.conflict = True
@@ -245,32 +258,26 @@ def test_i1_afwijking_wordt_gemeld_als_main_niet_in_dev_zit():
     assert any("I1" in f.message for f in r.findings)
 
 
-# ── .claude/settings.json ───────────────────────────────────────────────────
+# ── Claude-bestanden van het oude proces ────────────────────────────────────
 
-def test_settings_worden_samengevoegd_zonder_de_eigen_sleutels_te_verliezen():
-    current = json.dumps({"model": "opus", "permissions": {"allow": ["Bash(ls)"], "deny": ["Bash(rm -rf*)"]}})
-    merged, conflicts = ob.merge_settings(current)
-    doc = json.loads(merged)
-    assert conflicts == [] and doc["model"] == "opus" and doc["permissions"]["allow"] == ["Bash(ls)"]
-    assert "Bash(rm -rf*)" in doc["permissions"]["deny"] and "Bash(gh pr merge *)" in doc["permissions"]["deny"]
-    assert doc["enabledPlugins"]["qlik-git-workflow@bitmetric-plugins"] is True
-    assert "bitmetric-plugins" in doc["extraKnownMarketplaces"]
-
-
-def test_settings_samenvoegen_is_idempotent_en_meldt_afwijkende_beheerde_sleutels():
-    once, _ = ob.merge_settings(None)
-    twice, _ = ob.merge_settings(once)
-    assert json.loads(once) == json.loads(twice)
-    custom = json.loads(once)
-    custom["enabledPlugins"]["qlik-git-workflow@bitmetric-plugins"] = False
-    merged, conflicts = ob.merge_settings(json.dumps(custom))
-    assert json.loads(merged)["enabledPlugins"]["qlik-git-workflow@bitmetric-plugins"] is False     # niet overschreven
-    assert len(conflicts) == 1 and "enabledPlugins" in conflicts[0]
+def test_onaangeroerde_claude_bestanden_van_het_oude_proces_worden_opgeruimd():
+    p = Fake()
+    run(p)                                                      # eerste seeding: daarna is dev het doel
+    p.files["dev"]["CLAUDE.md"] = ob.LEGACY_CLAUDE_MD.format(name="r")
+    p.files["dev"][SETTINGS_PATH] = json.dumps(ob.LEGACY_SETTINGS, indent=2) + "\n"
+    p.files["dev"][".claude/qlik-conventions.md"] = "<!--\nBEHEERD BESTAND — niet in deze repo aanpassen.\n-->\n"
+    run(p)
+    assert "CLAUDE.md" not in p.files["dev"]
+    assert SETTINGS_PATH not in p.files["dev"] and ".claude/qlik-conventions.md" not in p.files["dev"]
 
 
-def test_ongeldige_settings_json_wordt_niet_aangeraakt():
-    merged, conflicts = ob.merge_settings("{kapot")
-    assert merged == "{kapot" and "geen geldige JSON" in conflicts[0]
+def test_een_zelf_aangepaste_claude_md_blijft_staan_en_wordt_gemeld():
+    p = Fake()
+    run(p)
+    p.files["dev"]["CLAUDE.md"] = "# Eigen tekst over deze app\n"
+    r = run(p)
+    assert p.files["dev"]["CLAUDE.md"] == "# Eigen tekst over deze app\n"
+    assert any("CLAUDE.md is lokaal gewijzigd" in f.message for f in r.findings)
 
 
 # ── de scan ─────────────────────────────────────────────────────────────────
