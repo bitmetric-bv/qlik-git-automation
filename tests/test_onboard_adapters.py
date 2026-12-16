@@ -122,7 +122,8 @@ def settings_ok(http, repo_overrides=None, can_approve=True):
     http.on("GET", "/git/ref/heads/dev", 200, {"object": {"sha": "x"}})
     http.on("GET", "/branches/main/protection", 200, good_main_protection())
     http.on("GET", "/branches/dev/protection", 200, {"allow_force_pushes": {"enabled": False}, "allow_deletions": {"enabled": False},
-                                                     "enforce_admins": {"enabled": False}})
+                                                     "enforce_admins": {"enabled": False},
+                                                     "required_status_checks": {"strict": True, "checks": []}})
     http.on("GET", "/rulesets", 200, [{"id": 5, "name": "qlik-release-tags"}])
     http.on("GET", "/rulesets/5", 200, {"enforcement": "active", "rules": [{"type": "update"}, {"type": "deletion"}],
                                        "conditions": {"ref_name": {"include": ["refs/tags/v*"]}}})
@@ -159,6 +160,20 @@ def test_github_ontbrekende_protection_wordt_gezet_met_de_gepinde_check(http):
     body = http.sent("PUT", "/branches/main/protection")[0]["json"]
     assert body["required_status_checks"] == {"strict": True, "checks": [{"context": "qlik-stamp", "app_id": 15368}]}
     assert body["enforce_admins"] is True and body["required_linear_history"] is False and body["allow_force_pushes"] is False
+
+
+def test_github_dev_vraagt_een_branch_die_de_huidige_dev_bevat(http):
+    """strict = Require branches to be up to date before merging; GitLab doet dit met qlik_uptodate."""
+    settings_ok(http)
+    http.routes = [x for x in http.routes if "/branches/dev/protection" not in x[1]]
+    http.on("GET", "/branches/dev/protection", 200, {"allow_force_pushes": {"enabled": False},
+                                                     "allow_deletions": {"enabled": False},
+                                                     "enforce_admins": {"enabled": False},
+                                                     "required_status_checks": {"strict": False, "checks": []}})
+    http.on("PUT", "/branches/dev/protection", 200, {})
+    r = rep()
+    gh().reconcile_settings(GH, r, apply=True)
+    assert any("branch protection op dev" in a for a in r.actions)
 
 
 def test_github_free_private_repo_geeft_waarschuwingen_en_geen_fouten(http):

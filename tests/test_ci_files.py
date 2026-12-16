@@ -153,8 +153,18 @@ def resolve(doc, name):
 
 
 CONSUMER_JOBS = ["qlik_hold", "qlik_stamp_dev", "qlik_stamp_hotfix", "qlik_mergecheck_dev",
-                 "qlik_mergecheck_hotfix", "qlik_mr_lint", "qlik_release", "qlik_qa_success", "qlik_qa_failure",
-                 "qlik_qa_rollback"]
+                 "qlik_mergecheck_hotfix", "qlik_mr_lint", "qlik_uptodate", "qlik_release", "qlik_qa_success",
+                 "qlik_qa_failure", "qlik_qa_rollback"]
+
+
+def test_een_feature_mr_moet_de_huidige_dev_bevatten():
+    """Gitoqlok schrijft de volledige app: werken vanuit een verouderde app wist het werk van een ander."""
+    job = resolve(gl(), "qlik_uptodate")
+    rule = job["rules"][-1]["if"]
+    assert "merge_request_event" in rule and "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $QLIK_DEV_BRANCH" in rule
+    steps = "\n".join(job["script"])
+    assert "merge-base" in steps and "exit 1" in steps
+    assert "resource_group" not in job                      # leest alleen, hoort niet in de writer-lock
 
 
 def test_gitlab_haalt_de_volledige_historie_op_en_breekt_wachtende_pipelines_niet_af():

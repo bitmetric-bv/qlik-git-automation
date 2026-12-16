@@ -167,6 +167,36 @@ qlik_mr_lint:
         echo "WAARSCHUWING: geen '## Changelog'-sectie in de MR-beschrijving; de MR-titel wordt de changelogregel."
       fi
 
+# ── actualiteit: een feature-MR moet de huidige dev bevatten ───────────────────────────────────
+# Gitoqlok schrijft bij een commit de volledige staat van de app. Werk je verder in een app die het
+# werk van een collega niet kent, dan verwijdert jouw commit dat werk op jouw branch. GitHub dwingt
+# dit af met "strict" in de branch protection; GitLab kent die knop niet, vandaar deze job.
+qlik_uptodate:
+  image: alpine:3.20
+  stage: check
+  interruptible: true
+  rules:
+    - if: '$CI_PROJECT_PATH == $AUTOMATION_PROJECT_PATH'
+      when: never
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $QLIK_DEV_BRANCH'
+  before_script:
+    - apk add --no-cache git >/dev/null
+  script:
+    - git fetch --quiet origin "$QLIK_DEV_BRANCH"
+    - |
+      if [ "$(git rev-parse FETCH_HEAD)" = "$(git merge-base FETCH_HEAD HEAD)" ]; then
+        echo "OK: ${QLIK_DEV_BRANCH} zit volledig in deze branch."
+      else
+        echo "FOUT: ${QLIK_DEV_BRANCH} is verder dan deze branch; er staat werk op ${QLIK_DEV_BRANCH} dat jij niet hebt."
+        echo "Committen vanuit een app die dat werk niet kent, verwijdert het op jouw branch."
+        echo ""
+        echo "Los het zo op:"
+        echo "  1. git fetch origin && git merge origin/${QLIK_DEV_BRANCH}   (mergen, niet rebasen)"
+        echo "  2. in Qlik: Gitoqlok Update in je werkkopie, naar de kop van deze branch"
+        echo "  3. werk verder en commit opnieuw vanuit de app"
+        exit 1
+      fi
+
 # ── release: na een merge naar main (tag, release, sync, restempel, verificatie) ────────────────
 # Draait met de rechten van de gebruiker die mergede (de job-token): alleen Maintainers mogen naar main
 # mergen en de beschermde v*-tag aanmaken. Een retry door een Developer faalt dus op de tag; laat een

@@ -23,7 +23,7 @@ Wat de onboarding instelt (classic branch protection):
 |---|---|
 | Repo | alleen merge-commits (`PR_TITLE` en `PR_BODY`), squash en rebase uit, bronbranch blijft bestaan |
 | `main` | PR verplicht met 1 goedkeuring; verouderde goedkeuringen vervallen; "up to date" verplicht (`strict`); check `qlik-stamp` gepind op de GitHub Actions-App; admins niet uitgezonderd; geen force-push; niet verwijderbaar |
-| `dev` | niet verwijderbaar, geen force-push, geen PR-verplichting (de CI schrijft er rechtstreeks naar) |
+| `dev` | niet verwijderbaar, geen force-push, geen PR-verplichting (de CI schrijft er rechtstreeks naar); "up to date" verplicht (`strict`, zonder gepinde check) |
 | Tags `v*` | ruleset `qlik-release-tags`: aanpassen en verwijderen verboden (aanmaken niet) |
 | Actions | mogen PR's aanmaken (de stempel maakt de release-PR) |
 
@@ -59,7 +59,7 @@ scan is nog niet gebouwd.
 |---|---|
 | Merge | methode *merge commit*; squash `never`; template `%{title}\n\n%{description}` (de beschrijving staat zo in de commit); bronbranch blijft bestaan; "Pipelines must succeed" aan |
 | `main` | push: niemand; merge: Maintainers |
-| `dev` | push en merge: Developers en Maintainers; geen force-push |
+| `dev` | push en merge: Developers en Maintainers; geen force-push; actualiteit via de job `qlik_uptodate` (GitLab kent `strict` niet) |
 | `hotfix/*` | wildcard: push en merge Developers en Maintainers; een nieuwe `hotfix/x` is direct beschermd |
 | Tags `v*` | aanmaken: Maintainers |
 | Pipelines | `protect_merge_request_pipelines=false`; `ci_default_git_depth=0`; resource group `qlik-writer` (`oldest_first`) |
@@ -81,6 +81,16 @@ zelf zette blijft staan.
 
 **Pipelines must succeed.** Die instelling telt een MR zonder pipeline als niet geslaagd. Daarom draait op
 elke MR naar `dev` de job `qlik_mr_lint`, die alleen waarschuwt en nooit faalt.
+
+**Actualiteit van een feature-branch.** Een commit uit Gitoqlok schrijft de volledige staat van de app. Werk je
+verder in een app die het werk van een collega niet kent, dan verwijdert jouw commit dat werk op jouw branch —
+zonder conflict, want Git ziet een geldige verwijdering. Daarom moet een feature-PR/MR de huidige `dev` bevatten:
+op GitHub met `strict` in de branch protection, op GitLab met de job `qlik_uptodate`, die faalt en in het log
+zet hoe je het oplost (`dev` mergen, Gitoqlok **Update**, opnieuw committen). Beide blokkeren de merge.
+
+Wat dit **niet** vangt: merg je `dev` wel in je branch maar doe je in Qlik geen Update, dan is de branch bij en
+gaat de controle groen terwijl de volgende commit het werk alsnog wist. Of daar een extra controle op verwijderde
+objecten voor nodig is, moet scenario P4 van de pilot uitwijzen.
 
 **Goedkeuringen.** Op GitLab Free zijn goedkeuringen niet afdwingbaar. De controle bestaat dan uit de
 rolgrens (alleen Maintainers mergen naar `main`), de verplichte pipeline en de hold: geen vier-ogen-controle.

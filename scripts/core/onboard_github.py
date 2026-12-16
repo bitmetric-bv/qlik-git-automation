@@ -49,8 +49,12 @@ def main_protection(app_id: int) -> dict:
     }
 
 
+# strict = "Require branches to be up to date before merging": een feature-PR moet de huidige dev
+# bevatten. Zonder checks erbij is dat de enige eis. GitLab kent die knop niet en doet het met de
+# job qlik_uptodate.
 DEV_PROTECTION = {
-    "required_status_checks": None, "enforce_admins": False, "required_pull_request_reviews": None,
+    "required_status_checks": {"strict": True, "checks": []},
+    "enforce_admins": False, "required_pull_request_reviews": None,
     "restrictions": None, "allow_force_pushes": False, "allow_deletions": False,
 }
 
