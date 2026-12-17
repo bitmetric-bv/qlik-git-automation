@@ -61,6 +61,23 @@ def test_eerste_stempel_schrijft_changelog_en_tabblad(repo):
     tab = read(repo, TAB)
     assert "v0.0.1" in tab and "omzet per regio" in tab and qb.is_valid_block(qb.BLOCK_RE.search(tab).group(0))
     assert repo.git("log", "-1", "--format=%an") == stamp.BOT_NAME
+    assert repo.git("log", "-1", "--format=%s") == "chore(release): changelog voorbereid voor v0.0.1"
+
+
+def test_een_verouderd_pending_blok_wordt_opgeruimd_met_een_eigen_onderwerp(repo):
+    """Zonder versie mag het onderwerp niet "geen pending wijzigingen (pending)" worden."""
+    repo.feature("one", "dev", "feat: a", "## Changelog\n- feat: a")
+    stamp_dev(repo)
+    release(repo, "v0.0.1")
+    spook = "## [v0.0.2] - 2026-01-01\n\n### Toegevoegd\n- spook\n\n## [v0.0.1]"
+    repo.write("CHANGELOG.md", read(repo, "CHANGELOG.md").replace("## [v0.0.1]", spook, 1))
+    repo.git("add", "-A")
+    repo.git("commit", "-q", "-m", "chore(release): changelog voorbereid voor v0.0.2")
+
+    res, sha = stamp_dev(repo)
+    assert res.version is None and res.changed and sha
+    assert "spook" not in read(repo, "CHANGELOG.md")
+    assert repo.git("log", "-1", "--format=%s") == "chore(release): pending-blok verwijderd"
 
 
 def test_stempel_is_idempotent_en_telt_zijn_eigen_commit_niet_mee(repo):

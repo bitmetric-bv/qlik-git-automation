@@ -237,7 +237,10 @@ def commit_stamp(res: StampResult, cwd: str = ".") -> str | None:
         return None
     apply(res, cwd)
     subprocess.run(["git", "add", "--", *res.files], cwd=cwd, check=True)
-    message = f"chore(release): {res.version or 'geen pending wijzigingen'} (pending)"
+    # Beschrijft wat de commit deed, niet een toestand: op main worden deze onderwerpen achteraf gelezen,
+    # als die versie allang uit is. Alleen het prefix wordt teruggelezen (BOT_PREFIXES), de rest niet.
+    message = (f"chore(release): changelog voorbereid voor {res.version}" if res.version
+               else "chore(release): pending-blok verwijderd")
     subprocess.run(
         ["git", "-c", f"user.name={BOT_NAME}", "-c", f"user.email={BOT_EMAIL}",
          "-c", "commit.gpgsign=false", "commit", "-q", "-m", message],
