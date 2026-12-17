@@ -92,14 +92,17 @@ De **prd-app** werk je alleen bij met een Gitoqlok-*pull* van `main`. Vanuit prd
 Voor een spoedfix op de huidige release, zonder het pending werk van `dev` mee te nemen. Een hotfix bevat
 alleen fixes: een `feat` of breaking regel maakt de stempel rood.
 
-1. Maak `hotfix/<naam>` vanaf de **tagcommit van de laatste release** (dus `main`), via de skill of de UI, niet
-   met een lokale push (op GitLab is de branch dan direct beschermd).
-2. In Qlik: *Duplicate App* op de release-app en in Gitoqlok koppelen aan de bestaande branch
-   `hotfix/<naam>`. **Nog te bevestigen:** of Gitoqlok die branchnaam toelaat en wat *To existing branch* met de
-   inhoud van de app doet.
+1. Maak `hotfix/<naam>` vanaf de **tagcommit van de laatste release** (dus `main`), in GitLab/GitHub zelf —
+   via de skill of de UI, niet met een lokale push (op GitLab is de branch dan direct beschermd).
+   **Dit kan niet vanuit Qlik.** Gitoqlok maakt een nieuwe branch altijd vanaf de standaardbranch, en dat is
+   `dev`; een hotfix moet juist het pending werk van `dev` ontwijken. De branch moet er dus eerst zijn.
+2. In Qlik: *Duplicate App* op de release-app, in Gitoqlok koppelen aan de **bestaande** branch
+   `hotfix/<naam>`, en daarna een Gitoqlok *Update* zodat de app gelijkloopt met de kop van die branch.
+   Sla die update niet over: zonder dat staat de app nog op de inhoud waarvan je dupliceerde.
 3. Fix in de hotfix-app en commit via Gitoqlok.
 4. Maak een PR/MR `hotfix/<naam> → main` met titel `fix: …` en een `## Changelog`. De stempel op de
-   hotfixbranch draait bij elke push en bij elke wijziging van de PR-beschrijving. Op GitLab start een
+   hotfixbranch draait bij elke push en bij elke wijziging van de PR-beschrijving. Tot die PR/MR bestaat is
+   de stempel rood met "geen open PR/MR naar main"; dat hoort zo, hij heeft de beschrijving nodig. Op GitLab start een
    gewijzigde MR-beschrijving geen pipeline: start na het bewerken een pipeline op de hotfixbranch (de skill
    doet dit; in de UI via *Run pipeline*). `qlik_mergecheck` is rood zolang de beschrijving afwijkt.
 5. Na goedkeuring en merge maakt de CI de release (een eigen versie, +1). Daarna komt `main` in `dev` en
