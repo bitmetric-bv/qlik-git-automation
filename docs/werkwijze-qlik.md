@@ -113,7 +113,11 @@ alleen fixes: een `feat` of breaking regel maakt de stempel rood.
    wordt `dev` opnieuw gestempeld.
 6. Doe in de release-app *Update*, publiceer naar QA en registreer. In de integratie-app doe je *Update* op
    `dev`. Werkkopieën krijgen de hotfix via stap 3 van de normale werkwijze.
-7. Verwijder de hotfixbranch niet (Gitoqlok-advies); de hotfix-app mag weg.
+7. Opruimen in deze volgorde: eerst de hotfix-app in Qlik, dan pas de branch. Een app blijft aan een
+   branchnaam gebonden, dus verdwijnt de branch eerder, dan loopt de eerstvolgende Commit of Update vanuit
+   die app vast. De CI heeft de branch na de release niet meer nodig: de tag en `main` dragen de inhoud.
+   Een `hotfix/*`-branch is beschermd, dus GitLab ruimt hem niet op bij de merge; alleen een Maintainer kan
+   hem verwijderen.
 
 Is `main` verder dan de basis van je hotfix (een nieuwere release of een andere hotfix), dan is de check rood
 met "merge main in de hotfixbranch". Een hotfix op een oudere release wordt niet ondersteund.
