@@ -27,7 +27,10 @@ Zonder `loadScript.qvs` staat het laadscript, en dus het Changelog-tabblad, maar
    verwijdert objecten die niet in de commit staan, dus controleer de waarschuwing bij niet-gecommitte
    wijzigingen. Wie dit overslaat en commit, draait het werk van collega's terug op zijn eigen branch.
 4. Ontwikkel verder en commit via Gitoqlok. Laat de tags in het commitbericht (`[%_OBJECTS_%%_SCRIPT_%]`)
-   staan.
+   staan. Het commitbericht heeft geen voorgeschreven vorm: de changelog komt uit de PR/MR-beschrijving, niet
+   uit de commits. Commit je rechtstreeks op `dev` (bijvoorbeeld vanuit de integratie-app), dan staat die
+   commit wél op de first-parent-lijn en wordt het onderwerp zelf een changelogregel, mét die tags erin.
+   Werk daarom via een `feature/*`-branch.
 5. **Maak een PR/MR naar `dev`** met een sectie `## Changelog`: één regel per wijziging als
    `type: omschrijving`. De reviewer merget met een merge-commit en past het merge-bericht niet aan.
 
@@ -99,7 +102,8 @@ alleen fixes: een `feat` of breaking regel maakt de stempel rood.
 2. In Qlik: *Duplicate App* op de release-app, in Gitoqlok koppelen aan de **bestaande** branch
    `hotfix/<naam>`, en daarna een Gitoqlok *Update* zodat de app gelijkloopt met de kop van die branch.
    Sla die update niet over: zonder dat staat de app nog op de inhoud waarvan je dupliceerde.
-3. Fix in de hotfix-app en commit via Gitoqlok.
+3. Fix in de hotfix-app en commit via Gitoqlok. Meerdere commits mag: de stempel leest de changelogregels
+   alleen uit de open PR/MR, nooit uit de commitberichten.
 4. Maak een PR/MR `hotfix/<naam> → main` met titel `fix: …` en een `## Changelog`. De stempel op de
    hotfixbranch draait bij elke push en bij elke wijziging van de PR-beschrijving. Tot die PR/MR bestaat is
    de stempel rood met "geen open PR/MR naar main"; dat hoort zo, hij heeft de beschrijving nodig. Op GitLab start een
