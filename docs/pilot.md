@@ -4,17 +4,25 @@ Doel: bewijzen dat het proces werkt met echte Gitoqlok-apps en twee mensen tegel
 in een sandbox niet te testen waren. De pilot draait op een **eigen demo-app van Bitmetric met neppe data**, nooit
 op een klantrepo. Zonder een geslaagde pilot wordt PR #9 niet gemerged en komt er geen `v1`-branch.
 
-## Stand van de voorbereiding (2026-12-02)
+## Stand van de voorbereiding (2026-12-18)
 
 - **GitHub-pilotrepo staat klaar:** <https://github.com/bitmetric-qlik-git-automation/qlik-pilot-demo> (publiek, neppe
-  inhoud, in de sandbox-org). De onboarding is gedraaid met `AUTOMATION_REF=feature/qlik-process-v4`; een tweede run en
-  `--check` zijn schoon. Er staan `dev`, tag `v0.0.0`, de beheerde bestanden, merge-instellingen en
-  branch- en tagbescherming.
-- **Cross-org aanroep is getest:** een caller in de sandbox-org die de reusable workflow in `bitmetric-bv` op de
+  inhoud, in de sandbox-org). Opnieuw ge-onboard op 2026-12-18 tegen de huidige stand van
+  `feature/qlik-process-v4` (was verouderd: stond nog op `main` als standaardbranch en had de oude
+  Claude-bestanden). `--check` is schoon.
+- **GitLab-pilotproject staat klaar:** <https://gitlab.com/marsh2870248/qlik-pilot-demo> (privé, neppe inhoud,
+  in de groep `marsh2870248` naast de echte Marsh-repo's en de automation-kopie — bewust, zie
+  [[project-qlik-uitrolstrategie]]). Ge-onboard op 2026-12-18 tegen `AUTOMATION_PROJECT_PATH=marsh2870248/qlik-git-automation`
+  en `AUTOMATION_REF=feature/qlik-process-v4`; `--check` is schoon. De groepsvariabele `QLIK_BOT_TOKEN` bedient dit
+  project automatisch mee.
+- **Cross-org aanroep (GitHub) is getest:** een caller in de sandbox-org die de reusable workflow in `bitmetric-bv` op de
   branch-ref aanroept, draait groen (de stempel-run na een procesupdate).
-- **Nog te doen door de ontwikkelaars:** Gitoqlok koppelen, de Qlik-apps inrichten, de plugin installeren en de
-  scenario's doorlopen (zie hieronder). GitLab volgt na GitHub.
-- Nog niet gedaan: de GitLab-kant (publieke kopie van de automation-repo op GitLab plus een demo-project).
+- **Nog te doen door de ontwikkelaars:** Gitoqlok koppelen (op beide platforms), de Qlik-apps inrichten, de plugin
+  installeren en de scenario's doorlopen (zie hieronder).
+- **Let op, Free-tier `marsh2870248`:** verplichte MR-approvals zijn hier niet afdwingbaar (besluit 2026-12-18,
+  zie [[reference-gitlab-automation-kopie]]); P15/Q7 test je dus alleen op GitHub. Het GitLab-project telt mee in
+  de 5 Free-seats van de groep — met de twee pilotontwikkelaars (en evt. een aparte Developer voor P14/Q6) kan dat
+  de limiet raken.
 
 ## Wat de pilot moet beantwoorden
 
