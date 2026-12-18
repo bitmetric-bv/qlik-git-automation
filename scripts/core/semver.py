@@ -1,31 +1,21 @@
-"""semver.py – versiebepaling met rolling-digit carry.
+"""semver.py – versiebepaling met rolling-digit carry (ADR-0003, hersteld).
 
-Afwijkend van standaard SemVer rolt elk segment over bij 9:
-    v0.0.8 -> v0.0.9 -> v0.1.0   en   v0.9.9 -> v1.0.0
-Dit is een bewuste keuze van de gebruiker (zie ADR-0003).
-
-Herbruikt de tag-lookup uit het oorspronkelijke pr_automation.py.
+Elke release verhoogt het laatste segment met 1; elk segment rolt over bij 9:
+    v0.0.1 -> v0.0.2,  v0.0.9 -> v0.1.0,  v0.1.9 -> v0.2.0,  v0.9.9 -> v1.0.0
+Het wijzigingstype (feat, fix, breaking) bepaalt de kop in de changelog, niet het versienummer.
+Alleen de hotfix-grens blijft: een hotfix mag geen feat of breaking bevatten.
 """
 
 from __future__ import annotations
 
 import re
-import subprocess
 
 VERSION_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
+KINDS = ("patch", "minor", "major")          # oplopend in zwaarte
 
 
-def get_latest_tag() -> str | None:
-    """Nieuwste ``v*`` tag volgens version-sort, of None als er geen zijn."""
-    try:
-        result = subprocess.run(
-            ["git", "tag", "--list", "v*", "--sort=-version:refname"],
-            capture_output=True, text=True, check=True
-        )
-    except subprocess.CalledProcessError:
-        return None
-    tags = [t.strip() for t in result.stdout.strip().splitlines() if t.strip()]
-    return tags[0] if tags else None
+class HotfixScopeError(ValueError):
+    """Een hotfix bevat een wijziging die meer dan PATCH vraagt (feat of breaking)."""
 
 
 def parse_version(version: str) -> tuple[int, int, int]:
@@ -36,29 +26,29 @@ def parse_version(version: str) -> tuple[int, int, int]:
 
 
 def bump_version(version: str) -> str:
-    """Verhoog met één stap, met carry bij segmentwaarde > 9.
-
-    >>> bump_version("v0.0.8")
-    'v0.0.9'
-    >>> bump_version("v0.0.9")
-    'v0.1.0'
-    >>> bump_version("v0.9.9")
-    'v1.0.0'
-    """
+    """Verhoog met één stap; elk segment rolt over bij 9."""
     major, minor, patch = parse_version(version)
     patch += 1
     if patch > 9:
-        patch = 0
-        minor += 1
+        patch, minor = 0, minor + 1
     if minor > 9:
-        minor = 0
-        major += 1
+        minor, major = 0, major + 1
     return f"v{major}.{minor}.{patch}"
 
 
-def determine_next_version(initial_version: str = "v0.0.1") -> tuple[str, str]:
-    """Geef (huidige, volgende). Zonder tags: ('v0.0.0', initial_version)."""
-    latest = get_latest_tag()
-    if latest:
-        return latest, bump_version(latest)
-    return "v0.0.0", initial_version
+def max_kind(kinds) -> str | None:
+    """Zwaarste van een reeks bump-types, of None bij een lege reeks."""
+    kinds = [k for k in kinds if k]
+    return max(kinds, key=KINDS.index) if kinds else None
+
+
+def next_version(base_tag: str | None, kind: str, cap: str | None = None) -> str:
+    """Volgende versie vanaf ``base_tag`` (None telt als de baseline v0.0.0).
+
+    ``cap="patch"`` (hotfix): een zwaarder type geeft HotfixScopeError in plaats van een bump.
+    """
+    if cap and KINDS.index(kind) > KINDS.index(cap):
+        raise HotfixScopeError(
+            f"Een hotfix mag alleen {cap}-wijzigingen bevatten, maar bevat een {kind}-wijziging."
+        )
+    return bump_version(base_tag or "v0.0.0")

@@ -1,0 +1,63 @@
+name: Qlik Stamp Hotfix (Reusable)
+
+# Herbruikbare workflow voor hotfix/*-branches (plan v4, B.1/B.2). Stempelt de hotfixbranch vanuit de
+# beschrijving van de open PR naar main: een eigen entry en versie (PATCH), zonder de pending
+# wijzigingen van dev. Zonder open PR schrijft hij niets en is de check rood.
+#
+# De caller triggert op `push` naar hotfix/** en op `pull_request` met opened/edited/reopened
+# (bewust NIET synchronize: stempelpushes met GITHUB_TOKEN zouden dan approval-wachtende runs maken).
+
+on:
+  workflow_call:
+    inputs:
+      automation_repo:
+        description: "owner/repo waar qlik-git-automation staat (voor cross-org gebruik)"
+        type: string
+        required: false
+        default: bitmetric-bv/qlik-git-automation
+      automation_ref:
+        description: "branch of tag van qlik-git-automation (de scripts draaien op dezelfde versie als deze workflow)"
+        type: string
+        required: false
+        default: main
+
+permissions:
+  contents: write
+  pull-requests: write
+  statuses: write
+
+jobs:
+  stamp:
+    name: Qlik stempel (hotfix)
+    runs-on: ubuntu-latest
+    concurrency:
+      group: qlik-writer-${{ github.repository }}
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - name: Checkout consumer repo (volledige historie en tags)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install requests pyyaml
+
+      - name: Checkout automation repo (scripts)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.automation_repo }}
+          ref: ${{ inputs.automation_ref }}
+          path: automation
+
+      - name: Stempel de hotfixbranch
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          # Branchnamen zijn gebruikersinvoer: via een omgevingsvariabele, nooit direct in een run-regel.
+          HOTFIX_BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: python automation/scripts/qlik_stamp.py --profile hotfix --branch "$HOTFIX_BRANCH"

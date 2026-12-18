@@ -1,24 +1,33 @@
 name: Scheduled Repo Onboarding (scan)
 
-# Zero-touch onboarding: loopt periodiek de org af en seedt elke repo met
-# '%gitoqlok_repo%' in de beschrijving die nog niet is geseed. Idempotent.
-# Handmatig starten kan via 'Run workflow'.
+# Zero-touch onboarding en driftcontrole: loopt periodiek de org(s) af en brengt elke repo met '%gitoqlok_repo%'
+# in de beschrijving in lijn met het proces (beheerde bestanden, dev-branch, baseline-tag, instellingen,
+# protection). Idempotent; afwijkingen komen in één issue per repo. Handmatig starten kan via 'Run workflow',
+# ook als alleen controle (check) zonder iets te schrijven.
 
 on:
   schedule:
-    - cron: "17 6 * * *"    # dagelijks; vangnet voor nieuwe repo's
+    - cron: "17 6 * * *"    # dagelijks; vangnet voor nieuwe repo's en voor drift
   push:
     branches: [main]
-    paths: ["templates/**", ".github/scripts/init_repo.py"]   # conventies direct uitrollen
+    paths: ["templates/**", "scripts/onboard.py", "scripts/core/onboard*.py"]   # procesupdates direct uitrollen
   workflow_dispatch:
     inputs:
       target_orgs:
         description: "Komma-gescheiden org(s) om te scannen (leeg = repo-variabele/eigen org)"
         required: false
         type: string
+      check:
+        description: "Alleen controleren (niets schrijven)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
 
 jobs:
-  scan-and-seed:
+  scan:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout automation repo
@@ -27,17 +36,21 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
 
       - name: Install dependencies
         run: pip install requests
 
-      - name: Scan org(s) and seed Qlik repos
+      - name: Scan org(s) en onboard de Qlik-repo's
         env:
           GH_TOKEN: ${{ secrets.AUTOMATION_PAT }}
           # Te scannen org(s): handmatige input > repo-variabele > eigen org.
           TARGET_ORGS: ${{ inputs.target_orgs || vars.TARGET_ORGS || github.repository_owner }}
-          # Waar de reusable workflows staan (deze automation-repo).
+          # Waar de reusable workflows staan (deze automation-repo) en welke versie in de callers komt.
           AUTOMATION_ORG: ${{ vars.AUTOMATION_ORG || github.repository_owner }}
-          # REPO_NAME bewust leeg → scan-modus
-        run: python .github/scripts/init_repo.py
+          AUTOMATION_REF: ${{ vars.AUTOMATION_REF || 'main' }}
+          CHECK: ${{ inputs.check }}
+        run: |
+          args=(--platform github)
+          if [ "$CHECK" = "true" ]; then args+=(--check); fi
+          python scripts/onboard.py "${args[@]}"

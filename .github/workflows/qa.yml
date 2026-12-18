@@ -1,0 +1,79 @@
+name: Qlik QA Published (Reusable)
+
+# Registreert dat een release op QA is gepubliceerd (plan v4, B.4). Het publiceren in Qlik zelf is
+# handmatig; dit legt vast welke commit het is. De tag wordt in het script zelf naar een SHA omgezet:
+# de ref waarop de workflow is gestart doet er niet toe, dus een run op de verkeerde ref registreert
+# nooit een andere commit dan die van de goedgekeurde tag.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+      result:
+        type: string
+        required: true
+      rollback:
+        type: boolean
+        required: false
+        default: false
+      allow_older:
+        type: boolean
+        required: false
+        default: false
+      environment:
+        type: string
+        required: false
+        default: qa
+      automation_repo:
+        type: string
+        required: false
+        default: bitmetric-bv/qlik-git-automation
+      automation_ref:
+        type: string
+        required: false
+        default: main
+
+permissions:
+  contents: read
+  deployments: write
+
+jobs:
+  register:
+    name: Registreer QA-publicatie
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout consumer repo (volledige historie en tags)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install requests pyyaml
+
+      - name: Checkout automation repo (scripts)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.automation_repo }}
+          ref: ${{ inputs.automation_ref }}
+          path: automation
+
+      - name: Registreer
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          QA_TAG: ${{ inputs.tag }}
+          QA_RESULT: ${{ inputs.result }}
+          QA_ENVIRONMENT: ${{ inputs.environment }}
+          QA_ROLLBACK: ${{ inputs.rollback }}
+          QA_ALLOW_OLDER: ${{ inputs.allow_older }}
+        run: |
+          args=(--tag "$QA_TAG" --result "$QA_RESULT" --environment "$QA_ENVIRONMENT")
+          if [ "$QA_ROLLBACK" = "true" ]; then args+=(--rollback); fi
+          if [ "$QA_ALLOW_OLDER" = "true" ]; then args+=(--allow-older); fi
+          python automation/scripts/qlik_qa.py "${args[@]}"

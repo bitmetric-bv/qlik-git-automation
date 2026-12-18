@@ -1,44 +1,23 @@
-# qlik-release.yml — configuratie voor de Qlik Git release-automatisering
-# ------------------------------------------------------------------------
-# Kopieer dit bestand naar de root van je Qlik-repo als `qlik-release.yml`
-# en pas alleen aan wat afwijkt. Alles is optioneel: ontbrekende sleutels
-# vallen terug op onderstaande standaardwaarden.
+# qlik-release.yml: configuratie van de Qlik Git-automatisering.
+# De onboarding maakt dit bestand één keer aan en overschrijft het nooit. Pas alleen aan wat afwijkt;
+# ontbrekende sleutels vallen terug op onderstaande standaardwaarden.
 
 # Branchmodel
-main_branch: main        # beschermd; alleen releases komen hier binnen
+main_branch: main        # beschermd; verandert alleen door een release- of hotfix-merge
 dev_branch: dev          # integratiebranch waar feature/* op mergt
 
-# Qlik-laadscript waarin het "Log & Version" blok wordt geïnjecteerd.
+# Waar staat het Changelog-tabblad? Leeg pad = automatisch vinden: alle door git gevolgde .qvs-bestanden
+# met een `///$tab ...Changelog`-regel. Alle gevonden bestanden worden bijgewerkt.
 load_script:
-  # Expliciet pad (wint als het bestaat). Laat leeg voor auto-detectie.
   path: ""
-  # Glob-patronen voor auto-detectie op bestandsnaam.
   glob:
     - "**/Changelog.qvs"
     - "**/*changelog*.qvs"
-  # Valt terug op elk .qvs-bestand met een ///$tab regel die deze tekst bevat.
   tab_marker: "Changelog"
 
-# Startversie wanneer er nog geen git-tags zijn.
-# Ophoging gebeurt met rolling-digit carry: v0.0.9 -> v0.1.0, v0.9.9 -> v1.0.0.
-initial_version: "v0.0.1"
-
-# Werk dev na een release automatisch bij naar main (fast-forward), zodat de
-# integratiebranch niet achterloopt op de release-commit. Zet op false als je
-# dev handmatig wilt beheren.
-sync_dev_after_release: true
-
-# Commit-berichten die GEEN release mogen veroorzaken. De release draait op
-# elke push naar main; deze lijst (plus de automatische [skip release]-marker en
-# bot-commits) voorkomt releases bij housekeeping-commits van Gitoqlok.
+# Commit-onderwerpen die nooit als release-inhoud tellen (naast de eigen process-commits
+# `chore(release):`, `chore(sync):` en `chore(qlik-process):`).
 skip_release_when:
   - "Gitoqlok: auto-restore app properties after merge"
   - "Update branches table"
   - "Gitoqlok initial commit"
-
-# Optionele AI-polish. Alleen actief als GEMINI_API_KEY als secret aanwezig is.
-# Zonder key blijft alles deterministisch en is geen secret nodig.
-ai:
-  polish:
-    - release_notes    # herformuleer de prozatekst van de release-notes
-    - qlik_block       # herformuleer de mutatietekst; blok wordt hervalideerd

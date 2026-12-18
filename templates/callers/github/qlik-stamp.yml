@@ -1,0 +1,22 @@
+name: Qlik Stamp
+
+# Beheerd door qlik-git-automation: niet handmatig wijzigen (de onboarding werkt dit bestand bij).
+# Draait bij elke push naar de integratiebranch: stempelt CHANGELOG.md en het Changelog-tabblad en
+# houdt de release-PR bij.
+on:
+  push:
+    branches:
+      - __DEV_BRANCH__
+
+# Een reusable workflow kan niet meer rechten krijgen dan de caller geeft; zonder dit blok start hij niet.
+permissions:
+  contents: write
+  pull-requests: write
+  statuses: write
+
+jobs:
+  stamp:
+    uses: __AUTO_ORG__/qlik-git-automation/.github/workflows/stamp.yml@__AUTO_REF__
+    with:
+      automation_repo: __AUTO_ORG__/qlik-git-automation
+      automation_ref: __AUTO_REF__
