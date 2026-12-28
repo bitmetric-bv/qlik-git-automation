@@ -3,3 +3,10 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 qlik_changelog_block.txt
+
+# Synapse/Fabric VS Code-extensie
+.stubs/
+.vfscache/
+.vfsmeta/
+.work-folder-info
+.vscode/

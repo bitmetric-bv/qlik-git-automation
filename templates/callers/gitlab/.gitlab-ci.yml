@@ -1,0 +1,16 @@
+# Beheerd door qlik-git-automation: niet handmatig wijzigen (de onboarding werkt dit bestand bij).
+# Heeft het project eigen CI-jobs, voeg dan alleen onderstaande include toe aan het eigen bestand.
+#
+# Vereist op de groep: de CI-variabele QLIK_BOT_TOKEN (group access token, rol Developer, protected +
+# masked). De onboarding zet die, voor zover het GitLab-abonnement het toestaat. Een groepstoken, want
+# de include hieronder wordt opgelost met de rechten van wie de pipeline start, en een bot per project
+# kan de automation-repo niet lezen.
+# De jobs klonen de automation-repo zelf; dit pad moet gelijk zijn aan dat van de include hieronder.
+variables:
+  AUTOMATION_PROJECT_PATH: '__AUTO_PROJECT__'
+  AUTOMATION_REF: '__AUTO_REF__'
+
+include:
+  - project: '__AUTO_PROJECT__'
+    file: '/.gitlab-ci.yml'
+    ref: __AUTO_REF__
