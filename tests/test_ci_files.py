@@ -16,7 +16,7 @@ ROOT = os.path.join(os.path.dirname(__file__), "..")
 WF = os.path.join(ROOT, ".github", "workflows")
 CALLERS = os.path.join(ROOT, "templates", "callers", "github")
 SCRIPTS = os.path.join(ROOT, "scripts")
-REUSABLE = ["stamp.yml", "stamp-hotfix.yml", "release.yml", "qa.yml"]
+REUSABLE = ["stamp.yml", "stamp-hotfix.yml", "stamp-feature.yml", "release.yml", "qa.yml"]
 WRITERS = ["stamp.yml", "stamp-hotfix.yml", "release.yml"]
 LEVEL = {"none": 0, "read": 1, "write": 2}
 
@@ -92,9 +92,10 @@ def test_er_is_geen_skip_ci_meer_in_workflows_of_templates():
 CALLER_FILES = sorted(glob.glob(os.path.join(CALLERS, "*.yml")))
 
 
-def test_er_zijn_vier_callers():
+def test_er_zijn_vijf_callers():
     assert [os.path.basename(p) for p in CALLER_FILES] == [
-        "qlik-qa-published.yml", "qlik-release.yml", "qlik-stamp-hotfix.yml", "qlik-stamp.yml"]
+        "qlik-qa-published.yml", "qlik-release.yml", "qlik-stamp-feature.yml", "qlik-stamp-hotfix.yml",
+        "qlik-stamp.yml"]
 
 
 @pytest.mark.parametrize("path", CALLER_FILES, ids=os.path.basename)
@@ -152,9 +153,21 @@ def resolve(doc, name):
     return merged
 
 
-CONSUMER_JOBS = ["qlik_hold", "qlik_stamp_dev", "qlik_stamp_hotfix", "qlik_mergecheck_dev",
+CONSUMER_JOBS = ["qlik_hold", "qlik_stamp_dev", "qlik_stamp_hotfix", "qlik_stamp_feature", "qlik_mergecheck_dev",
                  "qlik_mergecheck_hotfix", "qlik_mr_lint", "qlik_uptodate", "qlik_release", "qlik_qa_success",
                  "qlik_qa_failure", "qlik_qa_rollback"]
+
+
+def test_feature_stempel_houdt_een_release_niet_op_en_blokkeert_geen_merge():
+    job = load(os.path.join(WF, "stamp-feature.yml"))["jobs"]["stamp"]
+    assert job["concurrency"] == {"group": "qlik-feature-${{ github.repository }}-${{ github.ref_name }}",
+                                  "cancel-in-progress": False}
+    assert load(os.path.join(CALLERS, "qlik-stamp-feature.yml"))["on"] == {"push": {"branches": ["feature/**"]}}
+    gitlab = resolve(gl(), "qlik_stamp_feature")
+    assert gitlab["resource_group"] == "qlik-feature-$CI_COMMIT_REF_SLUG"
+    assert gitlab["allow_failure"] is True
+    rule = gitlab["rules"][-1]["if"]
+    assert r"=~ /^feature\//" in rule and '"push"' in rule
 
 
 def test_een_feature_mr_moet_de_huidige_dev_bevatten():

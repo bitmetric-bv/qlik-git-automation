@@ -7,9 +7,17 @@ import subprocess
 
 def _run(args: list[str], cwd: str | None = None, stdin: str | None = None) -> str:
     result = subprocess.run(
-        ["git", *args], capture_output=True, text=True, check=True, cwd=cwd, input=stdin
+        ["git", *args], capture_output=True, text=True, encoding="utf-8", check=True, cwd=cwd, input=stdin
     )
     return result.stdout
+
+
+def show(ref: str, path: str, cwd: str | None = None) -> str | None:
+    """Inhoud van ``path`` op ``ref`` met ``\\n`` als regeleinde, of None als het daar niet bestaat.
+
+    Altijd UTF-8: de systeemcodering van Windows zou namen met accenten verminken."""
+    result = subprocess.run(["git", "show", f"{ref}:{path}"], capture_output=True, cwd=cwd)
+    return result.stdout.decode("utf-8").replace("\r\n", "\n") if result.returncode == 0 else None
 
 
 class Commit:

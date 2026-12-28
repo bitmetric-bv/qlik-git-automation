@@ -5,6 +5,7 @@ verandert, werkt de release-PR/MR bij (dev) en zet de check. Idempotent.
 
   qlik_stamp.py --profile dev
   qlik_stamp.py --profile hotfix [--branch hotfix/naam]
+  qlik_stamp.py --profile feature [--branch feature/naam]   alleen versie en branch in de app-omschrijving
 
 Exitcode 1 bij een probleem alleen op GitLab, omdat daar de pipeline de check is; op GitHub staat het
 probleem als rode commit-status op de head.
@@ -30,14 +31,24 @@ def _branch_from_env() -> str:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--profile", choices=["dev", "hotfix"], required=True)
-    ap.add_argument("--branch", help="hotfixbranch (standaard: uit de CI-omgeving)")
+    ap.add_argument("--profile", choices=["dev", "hotfix", "feature"], required=True)
+    ap.add_argument("--branch", help="hotfix- of featurebranch (standaard: uit de CI-omgeving)")
     ap.add_argument("--check", action="store_true",
                     help="alleen controleren (MR-pipeline): schrijft niets; exitcode 1 bij een probleem")
     args = ap.parse_args(argv)
+    if args.check and args.profile == "feature":
+        ap.error("--check bestaat niet voor een featurebranch: daar is geen verplichte stempel")
 
     config = load_config()
     platform = detect_platform()
+    if args.profile == "feature":
+        branch = args.branch or _branch_from_env()
+        if not branch.startswith("feature/"):
+            print(f"✘ '{branch}' is geen featurebranch (feature/*).")
+            return 2
+        sha = flow.stamp_feature(config, platform, ".", branch)
+        print(f"── App-omschrijving ({branch}, {platform.name}): {sha[:7] if sha else 'geen wijziging'} ──")
+        return 0
     if args.profile == "dev":
         profile = stamp.dev_profile(config)
     else:

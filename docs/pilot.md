@@ -112,6 +112,7 @@ Voer ze in volgorde uit. Na elke stap: controleer de invarianten (zie onder) en 
 | P13 | De 13 testcases van de plugin (`testcases.md` in de plugin). | Zie daar; noteer afwijkingen. |
 | P14 | GitLab met een tweede gebruiker met de rol Developer: een `hotfix/*`-branch aanmaken en een retry van de release-job door die gebruiker. | **Q6**: wat lukt en wat niet. |
 | P15 | Een tweede mens keurt een release-PR goed met en zonder CODEOWNERS (GitHub). | **Q7**. |
+| P16 | App-omschrijving: na een Gitoqlok-commit op een feature-branch, na de merge naar `dev`, na een release en na een hotfix. Doe steeds een *Update*. | Feature-app: `vX.Y.Z \| feature/<naam>`; integratie-, release- en hotfix-app: alleen de versie. De app-naam verandert niet. |
 
 ## Invarianten na elke stap
 

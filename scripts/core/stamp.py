@@ -16,6 +16,7 @@ import re
 import subprocess
 from dataclasses import dataclass, field
 
+from . import app_description as ad
 from . import changelog as cl
 from . import gitutil as g
 from . import qlik_block as qb
@@ -55,6 +56,7 @@ class StampResult:
     version: str | None = None                   # None: er is niets pending
     entry: str | None = None
     files: dict[str, str] = field(default_factory=dict)   # alleen bestanden die veranderen
+    problems: list[str] = field(default_factory=list)     # maakt de check rood; de rest van de stempel gaat door
     pr_title: str = ""
     pr_body: str = ""
 
@@ -157,7 +159,18 @@ def compute(
 
     res = StampResult(profile.name, "ok", base_tag=base, version=version, entry=entry)
     _plan_files(res, config, cwd)
+    _plan_description(res, version or base or semver.BASELINE, cwd, ad.last_known(cwd, ref))
     _pr_text(res, base)
+    return res
+
+
+def compute_feature(branch: str, config: dict, cwd: str = ".") -> StampResult:
+    """Alleen de app-omschrijving: de laatste release in de branch plus de branchnaam (ADR-0010)."""
+    g.require_full_history(cwd)
+    base = g.latest_merged_tag("HEAD", cwd)
+    res = StampResult("feature", "ok", base_tag=base)
+    on_dev = g.show(f"origin/{config['dev_branch']}", ad.PATH, cwd)
+    _plan_description(res, f"{base or semver.BASELINE} | {branch}", cwd, on_dev)
     return res
 
 
@@ -187,6 +200,21 @@ def _plan_files(res: StampResult, config: dict, cwd: str) -> None:
             res.files[path] = new.replace("\n", eol)
 
 
+def _plan_description(res: StampResult, value: str, cwd: str, fallback: str | None) -> None:
+    """Zet ``value`` als app-omschrijving; ``fallback`` is de inhoud als het bestand in de werkmap ontbreekt."""
+    current, eol = _read_lf(os.path.join(cwd, ad.PATH))
+    source = current or fallback
+    if source is None:
+        return                                   # deze app heeft nooit properties in Git gehad
+    try:
+        new = ad.set_description(source, value)
+    except RuntimeError as exc:
+        res.problems.append(str(exc))
+        return
+    if new != current:
+        res.files[ad.PATH] = new.replace("\n", eol)
+
+
 def _pr_text(res: StampResult, base: str | None) -> None:
     if res.version and res.entry:
         res.pr_title = f"Release {res.version}"
@@ -214,7 +242,7 @@ def check(
     Met ``main_ref`` wordt ook I5 gecontroleerd: de head bevat de actuele main.
     """
     res = compute(profile, config, cwd, ref, pr_text)
-    problems: list[str] = []
+    problems = list(res.problems)
     if res.status == "no-pr":
         problems.append("geen open PR/MR naar main: maak er een om te kunnen stempelen")
     problems += [f"{path} wijkt af van de verwachte stempel" for path in sorted(res.files)]
@@ -239,7 +267,8 @@ def commit_stamp(res: StampResult, cwd: str = ".") -> str | None:
     subprocess.run(["git", "add", "--", *res.files], cwd=cwd, check=True)
     # Beschrijft wat de commit deed, niet een toestand: op main worden deze onderwerpen achteraf gelezen,
     # als die versie allang uit is. Alleen het prefix wordt teruggelezen (BOT_PREFIXES), de rest niet.
-    message = (f"chore(release): changelog voorbereid voor {res.version}" if res.version
+    message = ("chore(release): app-omschrijving bijgewerkt" if set(res.files) == {ad.PATH}
+               else f"chore(release): changelog voorbereid voor {res.version}" if res.version
                else "chore(release): pending-blok verwijderd")
     subprocess.run(
         ["git", "-c", f"user.name={BOT_NAME}", "-c", f"user.email={BOT_EMAIL}",

@@ -1,0 +1,20 @@
+name: Qlik Stamp Feature
+
+# Beheerd door qlik-git-automation: niet handmatig wijzigen (de onboarding werkt dit bestand bij).
+# Zet bij elke push naar een featurebranch de versie en de branchnaam in de app-omschrijving. In Qlik zie je
+# die na een Gitoqlok-Update.
+on:
+  push:
+    branches:
+      - 'feature/**'
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  stamp:
+    uses: __AUTO_ORG__/qlik-git-automation/.github/workflows/stamp-feature.yml@__AUTO_REF__
+    with:
+      automation_repo: __AUTO_ORG__/qlik-git-automation
+      automation_ref: __AUTO_REF__

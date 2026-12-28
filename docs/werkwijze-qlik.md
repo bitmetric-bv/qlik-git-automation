@@ -21,6 +21,9 @@ Zonder `loadScript.qvs` staat het laadscript, en dus het Changelog-tabblad, maar
 ## Een wijziging opleveren
 
 1. **Start** een `feature/<korte-naam>`-branch vanaf `dev` en een werkkopie van de app.
+   De CI zet binnen een paar minuten de versie en de branchnaam in de app-omschrijving
+   (`v1.2.3 | feature/<korte-naam>`). Je ziet dat in Qlik na een Gitoqlok-*Update* met app-objecten aangevinkt.
+   Staat er een PR/MR naar `dev` open, dan werkt de CI de omschrijving op je branch niet meer bij.
 2. **Commit eerst je eigen werk** in Gitoqlok.
 3. **Haal `dev` binnen:** merge `dev` in je branch (niet rebasen) en doe in Qlik direct een Gitoqlok
    *Update* naar de nieuwste commit van je branch, voor alle categorieën. *Update* met app-objecten
@@ -62,6 +65,7 @@ is aangepast, valt ook terug op de titel; laat het daarom staan zoals het is.
 | `tab_order.txt` | beide sectielijsten combineren |
 | `objects/sheets/<id>.json`, verschillende sheets | automatisch |
 | dezelfde sheet | niet met de hand JSON samenvoegen: kies één kant en maak de andere wijziging opnieuw in Qlik. Afspraak: één persoon per sheet |
+| `objects/properties.json` | verschilt alleen `description`, dan zijn beide kanten goed: de CI zet hem daarna juist. Is het bestand op jouw branch verwijderd, kies dan de versie van `dev` (Gitoqlok verwijdert het bij een commit vanaf een branch; de CI zet het terug) |
 | `CHANGELOG.md` en het Changelog-tabblad | gegenereerd; nooit lokaal bewerken (bij een conflict: kant van de brontak, de stempel rendert opnieuw) |
 
 **Nog te bevestigen:** of Gitoqlok-*Update* een met de hand opgeloste sheet-JSON accepteert.
@@ -70,7 +74,8 @@ is aangepast, valt ook terug op de titel; laat het daarom staan zoals het is.
 
 Na elke merge naar `dev` werkt de CI `CHANGELOG.md`, het Changelog-tabblad en de **release-PR/MR
 `dev → main`** bij. Pas die nooit handmatig aan en bepaal zelf geen versienummer: het nummer is altijd de
-vorige versie +1 (zie de [README](../README.md#versienummers)).
+vorige versie +1 (zie de [README](../README.md#versienummers)). De CI zet het ook in de app-omschrijving; doe dat
+niet meer met de hand.
 
 ## Release en QA
 

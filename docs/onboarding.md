@@ -11,7 +11,7 @@ proces. Elke stap controleert eerst of het doel al bereikt is, dus herhalen is v
 
 | Onderdeel | Wat er gebeurt |
 |---|---|
-| Beheerde bestanden | callers (GitHub: vier workflows, GitLab: `.gitlab-ci.yml` met een include), PR/MR-template, `.qlik-process.json` (manifest met een hash per bestand) |
+| Beheerde bestanden | callers (GitHub: vijf workflows, GitLab: `.gitlab-ci.yml` met een include), PR/MR-template, `.qlik-process.json` (manifest met een hash per bestand) |
 | Eenmalig, nooit overschreven | `qlik-release.yml` (hierin staat welke branch de hoofdbranch is) |
 | Standaardbranch | `dev`: een nieuwe MR/PR richt zich daarop, niet op de beschermde hoofdbranch |
 | Opgeruimd | `CLAUDE.md`, `.claude/qlik-conventions.md`, `.claude/settings.json` van het oude proces: verwijderd als ze onveranderd zijn, anders een melding |
@@ -152,6 +152,9 @@ python scripts/onboard.py --platform gitlab --repo <groep>/<project> --start-ver
 Direct, zonder vertraging: draai de scan handmatig voor die ene repo
 (`python scripts/onboard.py --platform github --repo org/repo`), of laat een webhook op "repository
 created" een `repository_dispatch` sturen.
+
+**Al ge-onboarde GitHub-repo's** krijgen de workflow voor de app-omschrijving op `feature/*` pas als je ze opnieuw
+onboardt met `--repo`. Op GitLab komt de job vanzelf mee via de include.
 
 ## Afwijken van de defaults
 

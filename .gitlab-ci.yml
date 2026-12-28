@@ -127,6 +127,22 @@ qlik_stamp_hotfix:
   script:
     - python /tmp/automation/scripts/qlik_stamp.py --profile hotfix
 
+# ── feature/*: versie en branchnaam in de app-omschrijving (ADR-0010) ───────────────────────────
+# Pusht met CI_JOB_TOKEN: feature/* is niet beschermd, dus QLIK_BOT_TOKEN is hier niet beschikbaar. Zo'n push
+# start geen pipeline; daarom slaat het script een branch met een open MR over. Een eigen lock per branch, zodat
+# een release nooit op een feature wacht. allow_failure: een omschrijving mag nooit een merge blokkeren.
+qlik_stamp_feature:
+  extends: .qlik_base
+  stage: stamp
+  resource_group: qlik-feature-$CI_COMMIT_REF_SLUG
+  allow_failure: true
+  rules:
+    - if: '$CI_PROJECT_PATH == $AUTOMATION_PROJECT_PATH'
+      when: never
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^feature\//'
+  script:
+    - python /tmp/automation/scripts/qlik_stamp.py --profile feature
+
 # ── mergecheck: read-only controle in de MR-pipeline, zonder bot-token ─────────────────────────
 # Is de stempel actueel en bevat de head de actuele main (I5)? "Pipelines must succeed" maakt hier de
 # verplichte check van. Schrijft niets; de job-token volstaat (lezen).

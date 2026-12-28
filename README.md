@@ -44,7 +44,11 @@ hotfix/*   ------------PR/MR----------------->  main
 5. **QA-publicatie.** In Qlik publiceren naar QA is handmatig. Daarna registreert de workflow/job *Qlik QA
    gepubliceerd* dat de tag op QA staat (deployment `qa`).
 
-CI schrijft nooit naar `main`; alleen naar `dev` en `hotfix/*`, en het maakt tags. Squash en rebase staan
+6. **App-omschrijving.** De CI zet de versie in `description` van `objects/properties.json`, op een
+   `feature/*`-branch met de branchnaam erbij (`v1.2.3 | feature/omzet-regio`). In Qlik zie je dat na een
+   Gitoqlok-*Update*. Zie [ADR-0010](docs/adr/0010-app-omschrijving.md).
+
+CI schrijft nooit naar `main`; alleen naar `dev`, `hotfix/*` en `feature/*`, en het maakt tags. Squash en rebase staan
 uit: elke merge is een merge-commit, zodat de PR/MR-beschrijving in de commit staat.
 
 ## Versienummers
@@ -107,7 +111,7 @@ Een herstart na een crash geeft daarom hetzelfde resultaat als een ononderbroken
 ```
 scripts/
 ├── onboard.py            # zero-touch onboarding en driftcontrole
-├── qlik_stamp.py         # stempel (--profile dev|hotfix, --check)
+├── qlik_stamp.py         # stempel (--profile dev|hotfix|feature, --check)
 ├── qlik_release.py       # release-state-machine na een merge naar main
 ├── qlik_hold.py          # GitLab: Draft-hold op verouderde release-MR's
 ├── qlik_qa.py            # QA-registratie op de exacte tagcommit
@@ -116,6 +120,7 @@ scripts/
     ├── semver.py         # rolling-digit versienummers
     ├── gitutil.py        # git-wrappers, bereik, guard
     ├── qlik_block.py     # Log & Version-blok in het tabblad
+    ├── app_description.py # versie en branch in de app-omschrijving
     ├── stamp.py          # de stempelengine (profielen dev en hotfix)
     ├── release.py        # release-state-machine S1-S6
     ├── flow.py           # stempelen en controleren inclusief PR/MR en check
@@ -123,7 +128,7 @@ scripts/
     ├── onboarding.py     # platformneutrale onboarding en driftrapport
     ├── platform*.py      # adapters voor GitHub en GitLab (stempel en release)
     └── onboard_*.py      # adapters voor GitHub en GitLab (onboarding)
-.github/workflows/        # herbruikbare workflows (stamp, stamp-hotfix, release, qa, test) en de scan
+.github/workflows/        # herbruikbare workflows (stamp, stamp-hotfix, stamp-feature, release, qa, test) en de scan
 .gitlab-ci.yml            # GitLab-template (via include) en de scan-job
 templates/                # wat de onboarding in de Qlik-repo's zet (callers, templates, conventies)
 docs/                     # onboarding, beveiliging, werkwijze, ADRs

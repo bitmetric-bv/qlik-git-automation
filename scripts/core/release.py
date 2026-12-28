@@ -22,6 +22,7 @@ import subprocess
 from dataclasses import dataclass, field
 from typing import Protocol
 
+from . import app_description as ad
 from . import changelog as cl
 from . import gitutil as g
 from . import notes as notes_mod
@@ -61,7 +62,7 @@ def _git(cwd: str, *args: str, check: bool = True) -> subprocess.CompletedProces
     return subprocess.run(
         ["git", "-c", f"user.name={stamp.BOT_NAME}", "-c", f"user.email={stamp.BOT_EMAIL}",
          "-c", "commit.gpgsign=false", *args],
-        cwd=cwd, capture_output=True, text=True, check=check,
+        cwd=cwd, capture_output=True, text=True, encoding="utf-8", check=check,
     )
 
 
@@ -82,10 +83,17 @@ def _generated_files(config: dict, cwd: str) -> set[str]:
     return {stamp.CHANGELOG_PATH, *tabs}
 
 
+def _only_description_conflicts(cwd: str) -> bool:
+    """Verschilt ``properties.json`` in dit mergeconflict alleen in de omschrijving, die van de stempel is?"""
+    ours, theirs = g.show(":2", ad.PATH, cwd), g.show(":3", ad.PATH, cwd)
+    return ad.only_description_differs(ours or "", theirs or "")
+
+
 def sync_main_into_dev(config: dict, cwd: str, platform: Platform) -> SyncOutcome:
     """Zorg dat ``main`` in ``dev`` zit: eerst fast-forward, anders een merge.
 
-    Een conflict uitsluitend in gegenereerde bestanden (``CHANGELOG.md`` en de tabbladbestanden) wordt
+    Een conflict uitsluitend in gegenereerde bestanden (``CHANGELOG.md`` en de tabbladbestanden) of alleen in de
+    app-omschrijving wordt
     opgelost door de kant van ``main`` te nemen; ``stamp_dev`` rekent het pending-blok daarna opnieuw uit.
     Elk ander conflict breekt af en wordt gemeld; ``open_sync_pr`` zet dan een sync-PR/MR klaar voor een mens.
     """
@@ -102,7 +110,10 @@ def sync_main_into_dev(config: dict, cwd: str, platform: Platform) -> SyncOutcom
         else:
             merge = _git(cwd, "merge", "--no-ff", "--no-commit", f"origin/{main}", check=False)
             if merge.returncode != 0:
-                conflicts = _git(cwd, "diff", "--name-only", "--diff-filter=U").stdout.split()
+                # -z: zonder quoting, want de tabbladnaam bevat vaak een spatie en een emoji
+                conflicts = [c for c in _git(cwd, "diff", "--name-only", "-z", "--diff-filter=U").stdout.split("\0") if c]
+                if ad.PATH in conflicts and _only_description_conflicts(cwd):
+                    generated.add(ad.PATH)
                 if not conflicts or not all(c in generated for c in conflicts):
                     _git(cwd, "merge", "--abort", check=False)
                     return SyncOutcome("conflict", sorted(conflicts))

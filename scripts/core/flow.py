@@ -1,6 +1,7 @@
 """flow.py – de CI-stappen bovenop ``stamp`` en een ``Platform`` (plan v4, B.2).
 
 ``stamp_branch``  stempelen, PR/MR bijwerken, de check zetten en de hold bijwerken.
+``stamp_feature`` versie en branchnaam in de app-omschrijving van een feature-branch.
 ``hold``          zet of haalt de merge-blokkade bij open release-/hotfix-PR's op basis van I5.
 
 Beide zijn toestandsgebaseerd en idempotent: ze lezen de actuele git-toestand en passen alleen aan
@@ -85,6 +86,27 @@ def stamp_branch(config: dict, platform: Platform, cwd: str, profile: stamp.Prof
         behind = not g.is_ancestor(f"origin/{main}", f"origin/{branch}", cwd) or not g.is_ancestor(f"origin/{main}", "HEAD", cwd)
         platform.set_hold(pr_out, behind)
     return report
+
+
+def stamp_feature(config: dict, platform: Platform, cwd: str, branch: str) -> str | None:
+    """Zet versie en branchnaam in de app-omschrijving op ``branch``. Geeft de sha van de commit, of None.
+
+    Niet bij een open PR/MR naar dev: een push door de CI start geen pipeline, en zonder pipeline op de head is
+    een MR op GitLab niet te mergen. Daarom wordt dat in elke poging opnieuw gevraagd, vlak voor de push."""
+    for _ in range(MAX_ATTEMPTS):
+        _fetch(cwd)
+        if _git(cwd, "ls-remote", "--exit-code", "--heads", "origin", f"refs/heads/{branch}", check=False).returncode == 2:
+            return None                          # de branch is intussen verwijderd
+        _git(cwd, "checkout", "-q", "-B", branch, f"origin/{branch}")
+        res = stamp.compute_feature(branch, config, cwd)
+        if res.problems:
+            raise RuntimeError("; ".join(res.problems))
+        sha = stamp.commit_stamp(res, cwd)
+        if sha is None or platform.find_open_pr(branch, config["dev_branch"]):
+            return None
+        if platform.push(f"HEAD:{branch}"):
+            return sha
+    raise RuntimeError(f"push naar {branch} {MAX_ATTEMPTS} keer geweigerd")
 
 
 def check_branch(config: dict, platform: Platform, cwd: str, profile: stamp.Profile, ref: str = "HEAD") -> list[str]:

@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 
 VERSION_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
+BASELINE = "v0.0.0"                          # telt als vorige versie zolang er geen tag is
 KINDS = ("patch", "minor", "major")          # oplopend in zwaarte
 
 
@@ -51,4 +52,4 @@ def next_version(base_tag: str | None, kind: str, cap: str | None = None) -> str
         raise HotfixScopeError(
             f"Een hotfix mag alleen {cap}-wijzigingen bevatten, maar bevat een {kind}-wijziging."
         )
-    return bump_version(base_tag or "v0.0.0")
+    return bump_version(base_tag or BASELINE)
