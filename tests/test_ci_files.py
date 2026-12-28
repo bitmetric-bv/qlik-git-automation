@@ -38,6 +38,11 @@ def all_steps(doc):
     return [s for job in doc["jobs"].values() for s in job["steps"]]
 
 
+def test_onboarding_scan_start_alleen_handmatig():
+    # een schedule- of push-trigger zou bij een merge alle repo's in TARGET_ORGS tegelijk onboarden
+    assert set(load(os.path.join(WF, "scheduled-init.yml"))["on"]) == {"workflow_dispatch"}
+
+
 # ── GitHub: reusable workflows ──────────────────────────────────────────────
 
 @pytest.mark.parametrize("name", WRITERS)

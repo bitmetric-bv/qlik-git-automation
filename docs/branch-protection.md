@@ -1,6 +1,6 @@
 # Branchmodel en beveiliging
 
-De onboarding zet alles hieronder zelf en controleert het dagelijks (drift). Dit document legt uit wat er
+De onboarding zet alles hieronder zelf en controleert het bij elke run (drift). Dit document legt uit wat er
 staat, waarom, en waar de grenzen liggen.
 
 ## Branches
@@ -117,5 +117,5 @@ De harde afdwinging blijft server-side: Claude mag niet meer dan de gebruiker ze
 
 ## Drift
 
-De dagelijkse scan vergelijkt elke repo met bovenstaande tabellen en werkt per repo één issue bij met de
+De scan vergelijkt elke repo met bovenstaande tabellen en werkt per repo één issue bij met de
 afwijkingen. Waarschuwingen ("niet af te dwingen", een token dat bijna verloopt) tellen niet als afwijking.

@@ -1,16 +1,12 @@
-name: Scheduled Repo Onboarding (scan)
+name: Repo Onboarding (scan)
 
-# Zero-touch onboarding en driftcontrole: loopt periodiek de org(s) af en brengt elke repo met '%gitoqlok_repo%'
+# Onboarding en driftcontrole: loopt de org(s) af en brengt elke repo met '%gitoqlok_repo%'
 # in de beschrijving in lijn met het proces (beheerde bestanden, dev-branch, baseline-tag, instellingen,
-# protection). Idempotent; afwijkingen komen in één issue per repo. Handmatig starten kan via 'Run workflow',
-# ook als alleen controle (check) zonder iets te schrijven.
+# protection). Idempotent; afwijkingen komen in één issue per repo. Start alleen handmatig via
+# 'Run workflow', ook als alleen controle (check): repo's worden bewust één voor één overgezet, dus geen
+# schedule- of push-trigger.
 
 on:
-  schedule:
-    - cron: "17 6 * * *"    # dagelijks; vangnet voor nieuwe repo's en voor drift
-  push:
-    branches: [main]
-    paths: ["templates/**", "scripts/onboard.py", "scripts/core/onboard*.py"]   # procesupdates direct uitrollen
   workflow_dispatch:
     inputs:
       target_orgs:

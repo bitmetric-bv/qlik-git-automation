@@ -1,6 +1,6 @@
 name: Init New Repository
 
-# Onboardt direct één nieuwe repo (dezelfde onboarding als de dagelijkse scan, beperkt tot die repo).
+# Onboardt direct één nieuwe repo (dezelfde onboarding als de scan, beperkt tot die repo).
 # Te starten met een organization-webhook "repository created" -> repository_dispatch [repo-created].
 
 on:

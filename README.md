@@ -68,10 +68,9 @@ v0.0.1 → v0.0.2 → … → v0.0.9 → v0.1.0 → … → v0.1.9 → v0.2.0 �
 
 ## Een repo aansluiten
 
-Zet **`%gitoqlok_repo%`** in de beschrijving van de repo of het project. De dagelijkse scan
-([`scheduled-init.yml`](.github/workflows/scheduled-init.yml) op GitHub, job `qlik_onboard_scan` op GitLab)
-doet de rest: beheerde bestanden, `dev`-branch, baseline-tag, merge-instellingen, branch- en
-tagbescherming en op GitLab het bot-token. Herhalen kan geen kwaad. Eenmalige inrichting per org of
+Zet **`%gitoqlok_repo%`** in de beschrijving van de repo of het project en draai de
+onboarding voor die ene repo (zie hieronder). Die doet de rest: beheerde bestanden, `dev`-branch,
+baseline-tag, merge-instellingen, branch- en tagbescherming en op GitLab het bot-token. Herhalen kan geen kwaad. Eenmalige inrichting per org of
 groep: [docs/onboarding.md](docs/onboarding.md).
 
 Handmatig, voor één repo of alleen controleren (exitcode 1 bij afwijkingen):

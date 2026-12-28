@@ -44,7 +44,9 @@ eigen `~/.claude/settings.json` van de ontwikkelaar.
 
 ## Gevolgen
 
-- Een procesupdate bereikt elke repo via de dagelijkse scan of direct bij een wijziging van `templates/**`.
+- Een wijziging in een beheerd bestand bereikt een repo pas als iemand de onboarding voor die repo draait. Op
+  GitHub is er sinds 2026-12-28 geen automatische scan meer: repo's worden bewust één voor één overgezet.
+  Wijzigingen in de workflows en scripts zelf gelden wel direct voor elke repo die naar die `AUTOMATION_REF` verwijst.
 - Lokale aanpassingen van beheerde bestanden blijven zichtbaar als drift in plaats van te verdwijnen.
 
 ## Standaardbranch is `dev` (2026-12-16)

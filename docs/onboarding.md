@@ -1,8 +1,8 @@
 # Onboarding: een Qlik-repo aansluiten zonder handwerk
 
 Doel: een nieuwe Gitoqlok-repo werkt zonder bestanden te kopiëren en zonder per-repo secrets. Je richt
-één keer per organisatie (GitHub) of groep (GitLab) de scan in. Daarna is een repo aanmaken met
-`%gitoqlok_repo%` in de beschrijving genoeg.
+één keer per organisatie (GitHub) of groep (GitLab) de toegang in. Daarna zet je `%gitoqlok_repo%` in de
+beschrijving van een repo en draai je de onboarding voor die repo.
 
 ## Wat de onboarding doet
 
@@ -64,15 +64,16 @@ aanmaken én goedkeuren: een goedkeuring door `github-actions[bot]` telt dus mee
 review. De menselijke goedkeuring is daarom een procesafspraak, geen beveiligingsgrens (zie
 [branch-protection.md](branch-protection.md)).
 
-De scan draait dagelijks en bij een wijziging van `templates/**` of de onboarding-scripts
-([`scheduled-init.yml`](../.github/workflows/scheduled-init.yml)). Handmatig starten: *Actions → Scheduled
-Repo Onboarding → Run workflow*, eventueel met `check` aan (niets schrijven). Eén repo direct onboarden
+De scan ([`scheduled-init.yml`](../.github/workflows/scheduled-init.yml)) draait nooit vanzelf. Handmatig
+starten: *Actions → Repo Onboarding (scan) → Run workflow*, eventueel met `check` aan (niets schrijven).
+**Let op:** zonder `check` past hij álle gemarkeerde repo's in `TARGET_ORGS` aan. Eén repo direct onboarden
 kan met een `repository_dispatch` naar [`init-new-repo.yml`](../.github/workflows/init-new-repo.yml).
 
 ## Eenmalig op GitLab
 
-Maak in het **automation-project** een pipeline-schedule (*Build → Pipeline schedules*), dagelijks, met de
-variabele `GROUP_ID` (groepspad of -id). Zet in dat project (niet in de groep):
+Alleen als je de hele groep automatisch wilt onboarden: maak in het **automation-project** een
+pipeline-schedule (*Build → Pipeline schedules*) met de variabele `GROUP_ID` (groepspad of -id). Zonder schedule
+draait er geen scan; onboard dan per project met `--repo`. Zet in dat project (niet in de groep):
 
 | Variabele | Waarde |
 |---|---|
@@ -147,10 +148,10 @@ python scripts/onboard.py --platform gitlab --repo <groep>/<project> --start-ver
 
 1. Maak de repo of het project aan.
 2. Zet `%gitoqlok_repo%` in de beschrijving.
-3. Wacht op de scan (dagelijks) of start hem handmatig. Daarna staat alles klaar.
+3. Draai de onboarding voor die ene repo
+   (`python scripts/onboard.py --platform github --repo org/repo`). Daarna staat alles klaar.
 
-Direct, zonder vertraging: draai de scan handmatig voor die ene repo
-(`python scripts/onboard.py --platform github --repo org/repo`), of laat een webhook op "repository
+Of laat een webhook op "repository
 created" een `repository_dispatch` sturen.
 
 **Al ge-onboarde GitHub-repo's** krijgen de workflow voor de app-omschrijving op `feature/*` pas als je ze opnieuw

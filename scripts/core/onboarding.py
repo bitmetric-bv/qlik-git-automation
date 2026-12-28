@@ -413,7 +413,7 @@ def issue_body(report: RepoReport) -> str | None:
     items = [f for f in report.findings if f.level != "info"]
     if not items:
         return None
-    body = ["Automatisch gemeld door de dagelijkse scan van qlik-git-automation. Dit issue wordt bijgewerkt of gesloten.", ""]
+    body = ["Automatisch gemeld door de onboarding van qlik-git-automation. Dit issue wordt bijgewerkt of gesloten.", ""]
     body += [f"- {'**Afwijking**' if f.level == 'afwijking' else 'Waarschuwing'}: {f.message}" for f in items]
     return "\n".join(body)
 
