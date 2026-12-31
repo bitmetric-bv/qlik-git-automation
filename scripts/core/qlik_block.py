@@ -155,7 +155,7 @@ def update_qlik_changelog(script_content: str, qlik_block: str, tab_marker: str 
     marker = re.escape(tab_marker)
     # Newline achter de $tab-regel is optioneel (kan laatste regel zijn).
     tab_match = re.search(rf"///\s*\$tab\s+.*{marker}[^\n]*(?:\n|$)", script_content, re.IGNORECASE)
-    block_match = BLOCK_RE.search(script_content)
+    block_match = BLOCK_RE.search(script_content, tab_match.end() if tab_match else 0)
 
     if tab_match:
         # Normaliseer: $tab-regel + precies één newline, dan het blok.
