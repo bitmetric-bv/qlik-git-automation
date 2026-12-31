@@ -136,6 +136,16 @@ def test_injection_block_after_tab_preserves_following_content():
     assert out.index("$tab Changelog") < out.index("/*") < out.index("$tab Extra")
 
 
+def test_injection_negeert_commentaarkader_voor_de_tabregel():
+    """Een ``/*-----``-commentaar in een eerdere tab van loadScript.qvs is niet het begin van het blok."""
+    script = "///$tab Connections\n/*----------\nToelichting\n*/\nSET a=1;\n///$tab Changelog\n"
+    old = qb.build_qlik_block("0.0.1", "2026-06-24", "Mitchell", ["oud"])
+    new = qb.build_qlik_block("0.0.2", "2026-06-25", "Mitchell", ["nieuw"])
+    out = qb.update_qlik_changelog(script + old + "\n", new, "Changelog")
+    assert out == script + new + "\n"
+    assert qb.update_qlik_changelog(out, new, "Changelog") == out
+
+
 def test_injection_replaces_existing_block_in_place():
     block1 = qb.build_qlik_block("v0.0.9", "2026-07-10", "Bob", ["oud"])
     script = f"///$tab Changelog\n{block1}\n"
