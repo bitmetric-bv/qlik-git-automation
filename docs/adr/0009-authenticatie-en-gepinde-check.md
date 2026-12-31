@@ -32,7 +32,7 @@ maken zijn. Alle punten hieronder zijn in een sandbox gemeten, tenzij anders ver
   `QLIK_BOT_TOKEN`. Niet een token per project: `include: project:` wordt opgelost met de rechten van wie de
   pipeline start, en een projectbot is alleen lid van zijn eigen project — die kan de automation-repo niet
   lezen, waardoor elke door de bot gestarte pipeline vóór de eerste job faalt (gemeten op
-  `NL_Victor_Revenue-Master`, 16-12-2026). Valt het aanmaken af (tier, persoonlijke namespace), dan een
+  16-12-2026). Valt het aanmaken af (tier, persoonlijke namespace), dan een
   servicegebruiker met een personal access token. Het onboarding-token (Maintainer) staat alleen in het automation-project en is alleen beschikbaar
   voor schedule-pipelines op `main`.
 - De stempel draait als branch-pipeline, nooit als MR-pipeline; `protect_merge_request_pipelines` staat uit,
